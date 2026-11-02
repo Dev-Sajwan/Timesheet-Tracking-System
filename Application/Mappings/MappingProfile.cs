@@ -12,6 +12,7 @@ namespace Application.Mappings
             CreateMap<TimesheetEntry, TimesheetEntryDto>().ReverseMap();
             CreateMap<Approval, ApprovalDto>().ReverseMap();
             CreateMap<Employee, EmployeeDto>()
+                .ForMember(dest => dest.UserId, opt => opt.MapFrom(src => src.UserId))
                 .ForMember(dest => dest.Roles, opt => opt.Ignore())
                 .ForMember(dest => dest.ProfileName, opt => opt.MapFrom(src => src.Profile != null ? src.Profile.Name : null))
                 .ForMember(dest => dest.ProfileId, opt => opt.MapFrom(src => src.ProfileId))
@@ -26,7 +27,12 @@ namespace Application.Mappings
                 .ForMember(dest => dest.Timesheets, opt => opt.Ignore())
                 .ForMember(dest => dest.BenchHours, opt => opt.Ignore())
                 .ForMember(dest => dest.LeaveRecords, opt => opt.Ignore());
-            CreateMap<Project, ProjectDto>().ReverseMap();
+            CreateMap<Project, ProjectDto>()
+                .ForMember(dest => dest.ProjectHeadName, opt => opt.MapFrom(src => src.ProjectHead != null ? src.ProjectHead.Name : null))
+                .ForMember(dest => dest.ProjectLeadName, opt => opt.MapFrom(src => src.ProjectLead != null ? src.ProjectLead.Name : null))
+                .ReverseMap()
+                .ForMember(dest => dest.ProjectHead, opt => opt.Ignore())
+                .ForMember(dest => dest.ProjectLead, opt => opt.Ignore());
             CreateMap<Client, ClientDto>().ReverseMap();
             CreateMap<Allocation, AllocationDto>().ReverseMap();
             CreateMap<BenchHour, BenchHourDto>().ReverseMap();

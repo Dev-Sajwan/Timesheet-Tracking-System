@@ -288,6 +288,10 @@ namespace Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("EmpCode")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -304,13 +308,66 @@ namespace Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("EmpCode")
+                        .IsUnique()
+                        .HasFilter("[EmpCode] IS NOT NULL AND [EmpCode] != ''");
+
                     b.HasIndex("ProfileId");
 
-                    b.HasIndex("UserId")
-                        .IsUnique()
-                        .HasFilter("[UserId] IS NOT NULL");
+                    b.HasIndex("UserId");
 
                     b.ToTable("Employees");
+                });
+
+            modelBuilder.Entity("Domain.Entities.ExpenseClaim", b =>
+                {
+                    b.Property<int>("ExpenseClaimId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ExpenseClaimId"));
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("ApproverComments")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("EmployeeId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("ProjectId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ReceiptUrl")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("ExpenseClaimId");
+
+                    b.HasIndex("EmployeeId");
+
+                    b.HasIndex("ProjectId");
+
+                    b.ToTable("ExpenseClaims");
                 });
 
             modelBuilder.Entity("Domain.Entities.Holiday", b =>
@@ -396,6 +453,9 @@ namespace Infrastructure.Migrations
                     b.Property<string>("HalfDayType")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Hours")
+                        .HasColumnType("int");
 
                     b.Property<int>("LeaveTypeId")
                         .HasColumnType("int");
@@ -595,6 +655,12 @@ namespace Infrastructure.Migrations
                     b.Property<DateTime?>("EndDate")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("ProjectHeadId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("ProjectLeadId")
+                        .HasColumnType("nvarchar(450)");
+
                     b.Property<string>("ProjectName")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
@@ -605,6 +671,10 @@ namespace Infrastructure.Migrations
                     b.HasKey("ProjectId");
 
                     b.HasIndex("BusinessUnitId");
+
+                    b.HasIndex("ProjectHeadId");
+
+                    b.HasIndex("ProjectLeadId");
 
                     b.HasIndex("ClientId", "ProjectName")
                         .IsUnique();
@@ -924,12 +994,31 @@ namespace Infrastructure.Migrations
                         .HasForeignKey("ProfileId");
 
                     b.HasOne("Domain.Entities.ApplicationUser", "User")
-                        .WithOne()
-                        .HasForeignKey("Domain.Entities.Employee", "UserId");
+                        .WithMany()
+                        .HasForeignKey("UserId");
 
                     b.Navigation("Profile");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Domain.Entities.ExpenseClaim", b =>
+                {
+                    b.HasOne("Domain.Entities.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Employee");
+
+                    b.Navigation("Project");
                 });
 
             modelBuilder.Entity("Domain.Entities.LeaveBalance", b =>
@@ -1029,8 +1118,7 @@ namespace Infrastructure.Migrations
                 {
                     b.HasOne("Domain.Entities.BusinessUnit", "BusinessUnit")
                         .WithMany("Projects")
-                        .HasForeignKey("BusinessUnitId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .HasForeignKey("BusinessUnitId");
 
                     b.HasOne("Domain.Entities.Client", "Client")
                         .WithMany("Projects")
@@ -1038,9 +1126,23 @@ namespace Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Domain.Entities.Employee", "ProjectHead")
+                        .WithMany()
+                        .HasForeignKey("ProjectHeadId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Domain.Entities.Employee", "ProjectLead")
+                        .WithMany()
+                        .HasForeignKey("ProjectLeadId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("BusinessUnit");
 
                     b.Navigation("Client");
+
+                    b.Navigation("ProjectHead");
+
+                    b.Navigation("ProjectLead");
                 });
 
             modelBuilder.Entity("Domain.Entities.TimesheetEntry", b =>

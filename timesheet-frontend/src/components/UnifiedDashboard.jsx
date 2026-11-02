@@ -7,6 +7,7 @@ import WeeklyTimesheet from "./WeeklyTimesheet";
 import HolidayList from "./HolidayList";
 import TimesheetApproval from "./TimesheetApproval";
 import LeaveManagement from "./LeaveManagement";
+import ExpenseManagement from "./ExpenseManagement";
 import PermissionManager from "./PermissionManager";
 import ProfilesSection from "./ProfilesSection";
 import ErrorModal from "./ErrorModal";
@@ -60,7 +61,18 @@ const UnifiedDashboard = () => {
       setGlobalError(event.detail?.message || "An unexpected error occurred.");
     };
     window.addEventListener("api-error", handleApiError);
-    return () => window.removeEventListener("api-error", handleApiError);
+    
+    const handleNavigateTab = (event) => {
+      if (event.detail?.tab) {
+        setActiveTab(event.detail.tab);
+      }
+    };
+    window.addEventListener("navigate-dashboard-tab", handleNavigateTab);
+
+    return () => {
+      window.removeEventListener("api-error", handleApiError);
+      window.removeEventListener("navigate-dashboard-tab", handleNavigateTab);
+    };
   }, []);
 
   const handleLogout = () => {
@@ -130,10 +142,13 @@ const UnifiedDashboard = () => {
             <li style={{ margin: "15px 0", cursor: "pointer", fontWeight: activeTab === "leaves" ? "bold" : "normal" }} onClick={() => setActiveTab("leaves")}>
               🏖️ Leave Management
             </li>
+            <li style={{ margin: "15px 0", cursor: "pointer", fontWeight: activeTab === "expenses" ? "bold" : "normal" }} onClick={() => setActiveTab("expenses")}>
+              💳 Expense Management
+            </li>
             {isAdmin && (
               <>
                 <li style={{ margin: "15px 0", cursor: "pointer", fontWeight: activeTab === "permissions" ? "bold" : "normal" }} onClick={() => setActiveTab("permissions")}>
-                  🔒 Permissions
+                  🔒 Admin Settings
                 </li>
                 <li style={{ margin: "15px 0", cursor: "pointer", fontWeight: activeTab === "profiles" ? "bold" : "normal" }} onClick={() => setActiveTab("profiles")}>
                   👥 Profiles
@@ -153,6 +168,7 @@ const UnifiedDashboard = () => {
           {activeTab === "allocations" && <AllocationList />}
           {activeTab === "holidays" && <HolidayList />}
           {activeTab === "leaves" && <LeaveManagement />}
+          {activeTab === "expenses" && <ExpenseManagement />}
           {isAdmin && activeTab === "permissions" && <PermissionManager />}
           {isAdmin && activeTab === "profiles" && <ProfilesSection />}
         </div>

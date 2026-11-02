@@ -23,11 +23,22 @@ const LeaveManagement = () => {
   const [leaveTypes, setLeaveTypes] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [employeeSearch, setEmployeeSearch] = useState("");
-  // loading state removed
   const [message, setMessage] = useState(null);
 
   // Year filter for history and viewing previous years
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+
+  // Employee filter state for manager/admin view
+  const [selectedEmployeeFilter, setSelectedEmployeeFilter] = useState("");
+
+  // Check if initial employee filter was passed via localStorage
+  useEffect(() => {
+    const filterEmp = localStorage.getItem("leaveEmployeeFilter");
+    if (filterEmp) {
+      setSelectedEmployeeFilter(filterEmp);
+      localStorage.removeItem("leaveEmployeeFilter");
+    }
+  }, []);
 
   // Apply Form State
   const [leaveTypeId, setLeaveTypeId] = useState("");
@@ -51,8 +62,7 @@ const LeaveManagement = () => {
   const [isAdmin, setIsAdmin] = useState(false);
   const [isManagerOrAdmin, setIsManagerOrAdmin] = useState(false);
 
-
-const [showEmployeeDropdown, setShowEmployeeDropdown] = useState(false);
+  const [showEmployeeDropdown, setShowEmployeeDropdown] = useState(false);
 
   useEffect(() => {
     const token = localStorage.getItem("token");
@@ -77,7 +87,6 @@ const [showEmployeeDropdown, setShowEmployeeDropdown] = useState(false);
       }
     }
 
-
     const profileName = (localStorage.getItem("profileName") || "").toLowerCase();
     const role = (localStorage.getItem("role") || "").toLowerCase();
     if (profileName.includes("system administrator") || profileName.includes("admin") || profileName.includes("hr") || role.includes("admin") || role === "l1") {
@@ -91,7 +100,6 @@ const [showEmployeeDropdown, setShowEmployeeDropdown] = useState(false);
     setIsAdmin(adminFlag);
     setIsManagerOrAdmin(managerFlag || adminFlag);
   }, []);
-
 
   const loadData = useCallback(async () => {
     try {
@@ -180,21 +188,17 @@ const [showEmployeeDropdown, setShowEmployeeDropdown] = useState(false);
       setMessage({ type: "success", text: "Leave request cancelled." });
       loadData();
     } catch (err) {
-      setMessage({ type: "error", text: err.customMessage || "Failed to cancel leave." });
+      setMessage({ type: "error", text: "Failed to cancel leave." });
     }
   };
 
-  const handleApproval = async (id, action, reasonText = "") => {
+  const handleApproval = async (leaveRecordId, action, comments = "") => {
     try {
-      await processLeaveApproval({
-        leaveRecordId: id,
-        action,
-        rejectionReason: reasonText
-      });
+      await processLeaveApproval({ leaveRecordId, status: action, comments });
       setMessage({ type: "success", text: `Leave request ${action}ed successfully.` });
       loadData();
     } catch (err) {
-      setMessage({ type: "error", text: err.customMessage || "Failed to process approval." });
+      setMessage({ type: "error", text: `Failed to ${action.toLowerCase()} leave request.` });
     }
   };
 
@@ -212,28 +216,39 @@ const [showEmployeeDropdown, setShowEmployeeDropdown] = useState(false);
       setAdjAmount("");
       loadData();
     } catch (err) {
-      setMessage({ type: "error", text: err.customMessage || "Failed to adjust balance." });
+      setMessage({ type: "error", text: "Failed to adjust leave balance." });
     }
   };
 
-  const handleUpdateQuota = async (leaveTypeId, quotaValue) => {
+  const handleQuotaUpdate = async (leaveTypeId, quotaValue) => {
     try {
       await updateLeaveTypeQuota(leaveTypeId, parseFloat(quotaValue));
-      setMessage({ type: "success", text: "Default quota updated successfully for all employees!" });
+      setMessage({ type: "success", text: "Default quota updated successfully." });
       loadData();
     } catch (err) {
-      setMessage({ type: "error", text: err.customMessage || "Failed to update quota." });
+      setMessage({ type: "error", text: "Failed to update quota." });
     }
   };
 
-  // Filter leave records by selected year
   const filteredLeaveRecords = useMemo(() => {
     return leaveRecords.filter(r => {
       if (!r.startDate) return false;
       const year = new Date(r.startDate).getFullYear();
-      return year === selectedYear;
+      if (year !== selectedYear) return false;
+
+      if (selectedEmployeeFilter && String(r.employeeId) !== String(selectedEmployeeFilter)) {
+        return false;
+      }
+
+      return true;
     });
-  }, [leaveRecords, selectedYear]);
+  }, [leaveRecords, selectedYear, selectedEmployeeFilter]);
+
+  const selectedEmployeeName = useMemo(() => {
+    if (!selectedEmployeeFilter) return "";
+    const emp = employees.find(e => String(e.id) === String(selectedEmployeeFilter));
+    return emp ? emp.name : selectedEmployeeFilter;
+  }, [employees, selectedEmployeeFilter]);
 
   return (
     <div style={{ padding: designSystem.spacing.lg, background: designSystem.colors.background, minHeight: "100vh" }}>
@@ -255,6 +270,13 @@ const [showEmployeeDropdown, setShowEmployeeDropdown] = useState(false);
           </select>
         </div>
       </div>
+
+      {selectedEmployeeFilter && (
+        <div style={{ background: designSystem.colors.surfaceHover, padding: designSystem.spacing.sm, borderRadius: designSystem.radius.sm, marginBottom: designSystem.spacing.md, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <span>Showing leave records filtered for employee: <strong>{selectedEmployeeName}</strong></span>
+          <Button variant="secondary" size="small" onClick={() => setSelectedEmployeeFilter("")}>Clear Filter (View All)</Button>
+        </div>
+      )}
 
       {message && (
         <div style={{
@@ -307,36 +329,36 @@ const [showEmployeeDropdown, setShowEmployeeDropdown] = useState(false);
               {leaveTypes.map((lt) => (
                 <div key={lt.leaveTypeId} style={{ background: designSystem.colors.background, padding: "10px", borderRadius: designSystem.radius.sm }}>
                   <strong>{lt.name}</strong>
-                  <div style={{ display: "flex", gap: "6px", marginTop: "6px" }}>
+                  <div style={{ display: "flex", gap: "8px", marginTop: "6px" }}>
                     <input
                       type="number"
-                      step="0.5"
-                      value={quotas[lt.leaveTypeId] !== undefined ? quotas[lt.leaveTypeId] : lt.defaultQuota}
+                      value={quotas[lt.leaveTypeId] ?? lt.defaultQuota}
                       onChange={(e) => setQuotas({ ...quotas, [lt.leaveTypeId]: e.target.value })}
                       style={{ width: "70px", padding: "4px", borderRadius: designSystem.radius.sm, border: `1px solid ${designSystem.colors.divider}` }}
                     />
-                    <Button variant="primary" size="small" onClick={() => handleUpdateQuota(lt.leaveTypeId, quotas[lt.leaveTypeId])}>
-                      Save Quota
+                    <Button variant="secondary" size="small" onClick={() => handleQuotaUpdate(lt.leaveTypeId, quotas[lt.leaveTypeId] ?? lt.defaultQuota)}>
+                      Update
                     </Button>
                   </div>
                 </div>
               ))}
             </div>
           </div>
-        )}
+          )}
 
-        <h3 style={{ marginBottom: designSystem.spacing.md }}>Your Leave Balances ({selectedYear})</h3>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: designSystem.spacing.md }}>
+          <h3 style={{ marginBottom: designSystem.spacing.md }}>Your Leave Balances ({selectedYear})</h3>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: designSystem.spacing.md }}>
             {balances.map((b) => (
               <div key={b.leaveBalanceId} style={{ background: designSystem.colors.surface, border: `1px solid ${designSystem.colors.divider}`, borderRadius: designSystem.radius.md, padding: designSystem.spacing.md, boxShadow: designSystem.shadows.elevation4 }}>
-                <h4 style={{ color: designSystem.colors.primary, marginBottom: designSystem.spacing.xs }}>{b.leaveTypeName || "Leave"}</h4>
-                <p style={{ fontSize: "14px", margin: "4px 0" }}>Opening: <strong>{b.openingBalance}</strong></p>
-                <p style={{ fontSize: "14px", margin: "4px 0" }}>Credited: <strong>{b.creditedBalance}</strong></p>
-                <p style={{ fontSize: "14px", margin: "4px 0" }}>Taken: <strong style={{ color: "#dc2626" }}>{b.leavesTaken}</strong></p>
-                <hr style={{ border: "none", borderTop: `1px solid ${designSystem.colors.divider}`, margin: "8px 0" }} />
-                <p style={{ fontSize: "16px", fontWeight: "bold", margin: 0 }}>Closing Balance: <span style={{ color: "#059669" }}>{b.closingBalance}</span></p>
+                <h4 style={{ color: designSystem.colors.primary, margin: "0 0 10px 0" }}>{b.leaveTypeName}</h4>
+                <p style={{ margin: "4px 0" }}>Opening: <strong>{b.openingBalance}</strong></p>
+                <p style={{ margin: "4px 0" }}>Credited: <strong>{b.creditedBalance}</strong></p>
+                <p style={{ margin: "4px 0" }}>Taken: <strong style={{ color: designSystem.colors.error }}>{b.leavesTaken}</strong></p>
+                <hr style={{ border: `0.5px solid ${designSystem.colors.divider}`, margin: "8px 0" }} />
+                <p style={{ margin: "4px 0", fontSize: "16px" }}>Closing Balance: <strong style={{ color: designSystem.colors.success }}>{b.closingBalance}</strong></p>
               </div>
             ))}
+            {balances.length === 0 && <p style={{ color: designSystem.colors.textSecondary }}>No leave balances found.</p>}
           </div>
         </div>
       )}
@@ -347,77 +369,77 @@ const [showEmployeeDropdown, setShowEmployeeDropdown] = useState(false);
           <h3 style={{ marginBottom: designSystem.spacing.md }}>Apply for Leave</h3>
           <form onSubmit={handleApply} style={{ display: "flex", flexDirection: "column", gap: designSystem.spacing.md }}>
             <div>
-              <label style={{ display: "block", marginBottom: "4px", fontWeight: "bold" }}>Leave Type</label>
+              <label style={{ display: "block", marginBottom: "6px", fontWeight: 500 }}>Leave Type</label>
               <select
                 value={leaveTypeId}
                 onChange={(e) => setLeaveTypeId(e.target.value)}
-                required
                 style={{ width: "100%", padding: "8px", borderRadius: designSystem.radius.sm, border: `1px solid ${designSystem.colors.divider}` }}
+                required
               >
-                <option value="">Select Leave Type</option>
+                <option value="">-- Select Leave Type --</option>
                 {leaveTypes.map((lt) => (
-                  <option key={lt.leaveTypeId} value={lt.leaveTypeId}>{lt.name} (Yearly Quota: {lt.defaultQuota})</option>
+                  <option key={lt.leaveTypeId} value={lt.leaveTypeId}>{lt.name}</option>
                 ))}
               </select>
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: designSystem.spacing.md }}>
               <div>
-                <label style={{ display: "block", marginBottom: "4px", fontWeight: "bold" }}>Start Date</label>
+                <label style={{ display: "block", marginBottom: "6px", fontWeight: 500 }}>Start Date</label>
                 <input
                   type="date"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
-                  required
                   style={{ width: "100%", padding: "8px", borderRadius: designSystem.radius.sm, border: `1px solid ${designSystem.colors.divider}` }}
+                  required
                 />
               </div>
               <div>
-                <label style={{ display: "block", marginBottom: "4px", fontWeight: "bold" }}>End Date</label>
+                <label style={{ display: "block", marginBottom: "6px", fontWeight: 500 }}>End Date</label>
                 <input
                   type="date"
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
-                  required
                   style={{ width: "100%", padding: "8px", borderRadius: designSystem.radius.sm, border: `1px solid ${designSystem.colors.divider}` }}
+                  required
                 />
               </div>
             </div>
 
             <div>
-              <label style={{ display: "block", marginBottom: "4px", fontWeight: "bold" }}>Half Day / Duration</label>
+              <label style={{ display: "block", marginBottom: "6px", fontWeight: 500 }}>Half Day Option</label>
               <select
                 value={halfDayType}
                 onChange={(e) => setHalfDayType(e.target.value)}
                 style={{ width: "100%", padding: "8px", borderRadius: designSystem.radius.sm, border: `1px solid ${designSystem.colors.divider}` }}
               >
-                <option value="None">Full Day(s)</option>
+                <option value="None">None (Full Days)</option>
                 <option value="FirstHalf">First Half</option>
                 <option value="SecondHalf">Second Half</option>
               </select>
             </div>
 
             <div>
-              <label style={{ display: "block", marginBottom: "4px", fontWeight: "bold" }}>Reason</label>
+              <label style={{ display: "block", marginBottom: "6px", fontWeight: 500 }}>Reason / Notes</label>
               <textarea
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 rows="3"
-                required
-                placeholder="Reason for leave..."
                 style={{ width: "100%", padding: "8px", borderRadius: designSystem.radius.sm, border: `1px solid ${designSystem.colors.divider}` }}
+                placeholder="Provide reason for leave..."
+                required
               />
             </div>
 
             <div>
-              <label style={{ display: "block", marginBottom: "4px", fontWeight: "bold" }}>Attach Supporting Document (Image / PDF, Max 2MB)</label>
+              <label style={{ display: "block", marginBottom: "6px", fontWeight: 500 }}>Attachment (Optional - Max 2MB Image/PDF)</label>
               <input
                 type="file"
                 accept="image/*,application/pdf"
                 onChange={handleFileUpload}
                 style={{ width: "100%", padding: "6px", borderRadius: designSystem.radius.sm, border: `1px solid ${designSystem.colors.divider}` }}
               />
-              {attachmentBase64 && <small style={{ color: "#059669", display: "block", marginTop: "4px" }}>✓ Document attached successfully (stored as binary binary format)</small>}
+              {attachmentBase64 && <small style={{ color: "#059669", display: "block", marginTop: "4px" }}>✓ Document attached successfully</small>}
             </div>
 
             <Button type="submit" variant="primary">Submit Leave Application</Button>
@@ -522,14 +544,25 @@ const [showEmployeeDropdown, setShowEmployeeDropdown] = useState(false);
                       <td style={{ padding: "12px" }}>{r.startDate?.split("T")[0]} to {r.endDate?.split("T")[0]}</td>
                       <td style={{ padding: "12px" }}>{r.totalDays}</td>
                       <td style={{ padding: "12px" }}>{r.reason}</td>
-                      <td style={{ padding: "12px" }}>{r.status} ({r.approvalStage})</td>
+                      <td style={{ padding: "12px" }}>
+                        <span style={{
+                          padding: "4px 8px",
+                          borderRadius: "12px",
+                          fontSize: "12px",
+                          fontWeight: "bold",
+                          background: "#fef3c7",
+                          color: "#92400e"
+                        }}>
+                          {r.status}
+                        </span>
+                      </td>
                       <td style={{ padding: "12px", display: "flex", gap: "8px" }}>
-                        <Button variant="primary" size="small" onClick={() => handleApproval(r.leaveRecordId, "Approve")}>
+                        <Button variant="primary" size="small" onClick={() => handleApproval(r.leaveRecordId, "Approved")}>
                           Approve
                         </Button>
                         <Button variant="danger" size="small" onClick={() => {
                           const reason = prompt("Enter rejection reason:");
-                          if (reason) handleApproval(r.leaveRecordId, "Reject", reason);
+                          if (reason) handleApproval(r.leaveRecordId, "Rejected", reason);
                         }}>
                           Reject
                         </Button>
@@ -543,209 +576,68 @@ const [showEmployeeDropdown, setShowEmployeeDropdown] = useState(false);
         </div>
       )}
 
-      {/* Quotas Tab (Admin) */}
-      {activeTab === "quotas" && isAdmin && (
-        <div style={{ background: designSystem.colors.surface, padding: designSystem.spacing.lg, borderRadius: designSystem.radius.md, maxWidth: "600px", border: `1px solid ${designSystem.colors.divider}`, boxShadow: designSystem.shadows.elevation4 }}>
-          <h3 style={{ marginBottom: designSystem.spacing.md }}>Configure Yearly Leave Quotas (Admin)</h3>
-          <p style={{ fontSize: "14px", color: designSystem.colors.textSecondary, marginBottom: designSystem.spacing.md }}>
-            Define the total allocated leave days per year for Earned, Sick, Paternity, and other leave categories applicable to all employees.
-          </p>
-          <div style={{ display: "flex", flexDirection: "column", gap: designSystem.spacing.md }}>
-            {leaveTypes.map((lt) => (
-              <div key={lt.leaveTypeId} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px", background: designSystem.colors.background, borderRadius: designSystem.radius.sm }}>
-                <div>
-                  <strong>{lt.name}</strong>
-                  <div style={{ fontSize: "12px", color: designSystem.colors.textSecondary }}>{lt.description}</div>
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                  <input
-                    type="number"
-                    step="0.5"
-                    value={quotas[lt.leaveTypeId] !== undefined ? quotas[lt.leaveTypeId] : lt.defaultQuota}
-                    onChange={(e) => setQuotas({ ...quotas, [lt.leaveTypeId]: e.target.value })}
-                    style={{ width: "80px", padding: "6px", borderRadius: designSystem.radius.sm, border: `1px solid ${designSystem.colors.divider}` }}
-                  />
-                  <Button variant="primary" size="small" onClick={() => handleUpdateQuota(lt.leaveTypeId, quotas[lt.leaveTypeId])}>
-                    Save
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
       {/* Adjustments Tab */}
       {activeTab === "adjustments" && isManagerOrAdmin && (
         <div style={{ background: designSystem.colors.surface, padding: designSystem.spacing.lg, borderRadius: designSystem.radius.md, maxWidth: "600px", border: `1px solid ${designSystem.colors.divider}`, boxShadow: designSystem.shadows.elevation4 }}>
-          <h3 style={{ marginBottom: designSystem.spacing.md }}>Manual Leave Balance Adjustment ({selectedYear})</h3>
+          <h3 style={{ marginBottom: designSystem.spacing.md }}>Adjust Employee Leave Balance</h3>
           <form onSubmit={handleAdjustment} style={{ display: "flex", flexDirection: "column", gap: designSystem.spacing.md }}>
-            
-            <div style={{ position: "relative" }}>
-              <label
-                style={{
-                  display: "block",
-                  marginBottom: "4px",
-                  fontWeight: "bold",
-                }}
+            <div>
+              <label style={{ display: "block", marginBottom: "6px", fontWeight: 500 }}>Select Employee</label>
+              <select
+                value={adjEmployeeId}
+                onChange={(e) => setAdjEmployeeId(e.target.value)}
+                style={{ width: "100%", padding: "8px", borderRadius: designSystem.radius.sm, border: `1px solid ${designSystem.colors.divider}` }}
+                required
               >
-                Select Employee
-              </label>
-
-              <input
-                type="text"
-                value={employeeSearch}
-                placeholder="Search employee by name or email..."
-                required={!adjEmployeeId}
-                autoComplete="off"
-                onFocus={() => setShowEmployeeDropdown(true)}
-                onChange={(e) => {
-                  setEmployeeSearch(e.target.value);
-                  setAdjEmployeeId("");
-                  setShowEmployeeDropdown(true);
-                }}
-                style={{
-                  width: "100%",
-                  boxSizing: "border-box",
-                  padding: "10px 12px",
-                  borderRadius: designSystem.radius.sm,
-                  border: `1px solid ${designSystem.colors.divider}`,
-                  fontSize: "14px",
-                  outline: "none",
-                }}
-              />
-
-              {showEmployeeDropdown && (
-                <div
-                  style={{
-                    position: "absolute",
-                    top: "100%",
-                    left: 0,
-                    right: 0,
-                    zIndex: 1000,
-                    maxHeight: "220px",
-                    overflowY: "auto",
-                    background: designSystem.colors.white,
-                    border: `1px solid ${designSystem.colors.divider}`,
-                    borderRadius: designSystem.radius.sm,
-                    boxShadow: designSystem.shadows.elevation2,
-                  }}
-                >
-                  {employees
-                    .filter((emp) => {
-                      const search = employeeSearch.trim().toLowerCase();
-
-                      return (
-                        (emp.name || "").toLowerCase().includes(search) ||
-                        (emp.email || "").toLowerCase().includes(search)
-                      );
-                    })
-                    .map((emp) => (
-                      <div
-                        key={emp.id}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => {
-                          setAdjEmployeeId(String(emp.id));
-                          setEmployeeSearch(
-                            `${emp.name} (${emp.email})`
-                          );
-                          setShowEmployeeDropdown(false);
-                        }}
-                        style={{
-                          padding: "10px 12px",
-                          cursor: "pointer",
-                          borderBottom: `1px solid ${designSystem.colors.divider}`,
-                          fontSize: "14px",
-                        }}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.background =
-                            designSystem.colors.surfaceHover;
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.background =
-                            designSystem.colors.white;
-                        }}
-                      >
-                        <div style={{ fontWeight: 500 }}>
-                          {emp.name}
-                        </div>
-                        <div
-                          style={{
-                            fontSize: "12px",
-                            color: designSystem.colors.textSecondary,
-                            marginTop: "2px",
-                          }}
-                        >
-                          {emp.email}
-                        </div>
-                      </div>
-                    ))}
-
-                  {employees.filter((emp) => {
-                    const search = employeeSearch.trim().toLowerCase();
-
-                    return (
-                      (emp.name || "").toLowerCase().includes(search) ||
-                      (emp.email || "").toLowerCase().includes(search)
-                    );
-                  }).length === 0 && (
-                    <div
-                      style={{
-                        padding: "12px",
-                        fontSize: "13px",
-                        color: designSystem.colors.textSecondary,
-                      }}
-                    >
-                      No employees found.
-                    </div>
-                  )}
-                </div>
-              )}
+                <option value="">-- Select Employee --</option>
+                {employees.map((emp) => (
+                  <option key={emp.id} value={emp.id}>{emp.name} ({emp.email})</option>
+                ))}
+              </select>
             </div>
 
-
             <div>
-              <label style={{ display: "block", marginBottom: "4px", fontWeight: "bold" }}>Leave Type</label>
+              <label style={{ display: "block", marginBottom: "6px", fontWeight: 500 }}>Leave Type</label>
               <select
                 value={adjLeaveTypeId}
                 onChange={(e) => setAdjLeaveTypeId(e.target.value)}
-                required
                 style={{ width: "100%", padding: "8px", borderRadius: designSystem.radius.sm, border: `1px solid ${designSystem.colors.divider}` }}
+                required
               >
-                <option value="">Select Leave Type</option>
+                <option value="">-- Select Leave Type --</option>
                 {leaveTypes.map((lt) => (
                   <option key={lt.leaveTypeId} value={lt.leaveTypeId}>{lt.name}</option>
                 ))}
               </select>
             </div>
 
-            <div>
-              <label style={{ display: "block", marginBottom: "4px", fontWeight: "bold" }}>Adjustment Type</label>
-              <select
-                value={adjType}
-                onChange={(e) => setAdjType(e.target.value)}
-                style={{ width: "100%", padding: "8px", borderRadius: designSystem.radius.sm, border: `1px solid ${designSystem.colors.divider}` }}
-              >
-                <option value="Credit">Credit Addition</option>
-                <option value="CarryForward">Carry Forward</option>
-                <option value="Correction">Correction / Penalty</option>
-              </select>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: designSystem.spacing.md }}>
+              <div>
+                <label style={{ display: "block", marginBottom: "6px", fontWeight: 500 }}>Adjustment Type</label>
+                <select
+                  value={adjType}
+                  onChange={(e) => setAdjType(e.target.value)}
+                  style={{ width: "100%", padding: "8px", borderRadius: designSystem.radius.sm, border: `1px solid ${designSystem.colors.divider}` }}
+                >
+                  <option value="Credit">Credit (+)</option>
+                  <option value="Debit">Debit (-)</option>
+                </select>
+              </div>
+              <div>
+                <label style={{ display: "block", marginBottom: "6px", fontWeight: 500 }}>Amount (Days)</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0.5"
+                  value={adjAmount}
+                  onChange={(e) => setAdjAmount(e.target.value)}
+                  style={{ width: "100%", padding: "8px", borderRadius: designSystem.radius.sm, border: `1px solid ${designSystem.colors.divider}` }}
+                  required
+                />
+              </div>
             </div>
 
-            <div>
-              <label style={{ display: "block", marginBottom: "4px", fontWeight: "bold" }}>Amount (Days)</label>
-              <input
-                type="number"
-                step="0.5"
-                value={adjAmount}
-                onChange={(e) => setAdjAmount(e.target.value)}
-                required
-                placeholder="e.g. 2 or -1"
-                style={{ width: "100%", padding: "8px", borderRadius: designSystem.radius.sm, border: `1px solid ${designSystem.colors.divider}` }}
-              />
-            </div>
-
-            <Button type="submit" variant="primary">Apply Adjustment</Button>
+            <Button type="submit" variant="primary">Apply Balance Adjustment</Button>
           </form>
         </div>
       )}
@@ -753,14 +645,15 @@ const [showEmployeeDropdown, setShowEmployeeDropdown] = useState(false);
       {/* Holidays Tab */}
       {activeTab === "holidays" && (
         <div>
-          <h3 style={{ marginBottom: designSystem.spacing.md }}>Company Holidays ({selectedYear}) (Auto-excluded from leave counts)</h3>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: designSystem.spacing.md }}>
-            {holidays.map((h, i) => (
-              <div key={i} style={{ background: designSystem.colors.surface, border: `1px solid ${designSystem.colors.divider}`, borderRadius: designSystem.radius.md, padding: designSystem.spacing.md, boxShadow: designSystem.shadows.elevation4 }}>
-                <h4 style={{ color: designSystem.colors.primary, marginBottom: "4px" }}>{h.Description || h.description || "Holiday"}</h4>
-                <p style={{ margin: 0, fontSize: "14px", color: designSystem.colors.textSecondary }}>{h.date?.split("T")[0]}</p>
+          <h3 style={{ marginBottom: designSystem.spacing.md }}>Company Holidays</h3>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: designSystem.spacing.md }}>
+            {holidays.map((h) => (
+              <div key={h.holidayId} style={{ background: designSystem.colors.surface, border: `1px solid ${designSystem.colors.divider}`, borderRadius: designSystem.radius.md, padding: designSystem.spacing.md, boxShadow: designSystem.shadows.elevation4 }}>
+                <h4 style={{ color: designSystem.colors.primary, margin: "0 0 6px 0" }}>{h.description}</h4>
+                <p style={{ margin: 0, color: designSystem.colors.textSecondary }}>Date: {h.date?.split("T")[0]}</p>
               </div>
             ))}
+            {holidays.length === 0 && <p style={{ color: designSystem.colors.textSecondary }}>No holidays configured.</p>}
           </div>
         </div>
       )}

@@ -141,7 +141,7 @@ export default function WeeklyTimesheet({ employeeId, onSubmitted }) {
       };
 
       await saveTimesheetDraft(payload);
-      setSuccess(`Draft saved permanently for ${WEEK_DAYS[idx].name}!`);
+      setSuccess(`Draft saved for ${WEEK_DAYS[idx].name}!`);
       loadExistingTimesheets();
     } catch (e) {
       console.error(e);

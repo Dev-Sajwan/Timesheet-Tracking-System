@@ -17,6 +17,8 @@ namespace Infrastructure.Persistence
         {
             return await _context.Projects
                 .Include(p => p.Client)
+                .Include(p => p.ProjectHead)
+                .Include(p => p.ProjectLead)
                 .Include(p => p.Allocations)
                 .Include(p => p.Timesheets)
                 .FirstOrDefaultAsync(p => p.ProjectId == id);
@@ -26,6 +28,8 @@ namespace Infrastructure.Persistence
         {
             return await _context.Projects
                 .Include(p => p.Client)
+                .Include(p => p.ProjectHead)
+                .Include(p => p.ProjectLead)
                 .Include(p => p.Allocations)
                 .Include(p => p.Timesheets)
                 .ToListAsync();

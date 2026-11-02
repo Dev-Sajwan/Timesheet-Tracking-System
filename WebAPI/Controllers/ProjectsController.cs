@@ -110,6 +110,8 @@ namespace WebAPI.Controllers
 
                 var entity = _mapper.Map<Project>(dto);
                 entity.ProjectName = dto.ProjectName.Trim();
+                entity.ProjectHeadId = string.IsNullOrEmpty(dto.ProjectHeadId) ? null : dto.ProjectHeadId;
+                entity.ProjectLeadId = string.IsNullOrEmpty(dto.ProjectLeadId) ? null : dto.ProjectLeadId;
 
                 await _projectService.AddAsync(entity);
                 _logger.LogInformation("Project created successfully: {ProjectId}", entity.ProjectId);
@@ -171,6 +173,9 @@ namespace WebAPI.Controllers
                 if (id != dto.ProjectId) return BadRequest(new { Message = "ID mismatch" });
 
                 var entity = _mapper.Map<Project>(dto);
+                entity.ProjectHeadId = string.IsNullOrEmpty(dto.ProjectHeadId) ? null : dto.ProjectHeadId;
+                entity.ProjectLeadId = string.IsNullOrEmpty(dto.ProjectLeadId) ? null : dto.ProjectLeadId;
+
                 await _projectService.UpdateAsync(entity);
                 _logger.LogInformation("Project updated successfully: {ProjectId}", id);
                 return NoContent();

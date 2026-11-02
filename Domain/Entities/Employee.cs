@@ -1,11 +1,12 @@
 ﻿namespace Domain.Entities
 {
-    public class Employee
-    {
-        public string Id { get; set; }
-        public string Email { get; set; }
-        public string Name { get; set; } = string.Empty;
-        public string Department { get; set; } = string.Empty;
+public class Employee
+{
+    public string Id { get; set; }
+    public string Email { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string EmpCode { get; set; } = string.Empty;
+    public string Department { get; set; } = string.Empty;
         public string Status { get; set; } = "Active";
 
         // Link to Identity user

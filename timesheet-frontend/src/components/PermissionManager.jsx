@@ -161,14 +161,15 @@ const PermissionManager = () => {
   const loadAssignedUsers = async (itemId, type) => {
     try {
       const assignmentPromises = users.map(async (user) => {
+        const targetId = user.userId || user.id;
         try {
           if (type === "permission") {
-            const res = await getUserPermissions(user.id);
-            const isAssigned = res.data.some(p => p.id === itemId);
+            const res = await getUserPermissions(targetId);
+            const isAssigned = (res.data || []).some(p => Number(p.id) === Number(itemId) || Number(p.permissionId) === Number(itemId));
             return { userId: user.id, assigned: isAssigned };
           } else {
-            const res = await getUserPermissionSets(user.id);
-            const isAssigned = res.data.some(ps => ps.id === itemId);
+            const res = await getUserPermissionSets(targetId);
+            const isAssigned = (res.data || []).some(ps => Number(ps.id) === Number(itemId) || Number(ps.permissionSetId) === Number(itemId));
             return { userId: user.id, assigned: isAssigned };
           }
         } catch {
@@ -186,21 +187,29 @@ const PermissionManager = () => {
     clearMessages();
     const type = activeTab === "permissions" ? "permission" : "set";
     const itemId = selectedItem.id;
+    const targetUser = users.find(u => u.id === userId || u.userId === userId);
+    const targetId = targetUser?.userId || targetUser?.id || userId;
     try {
       if (type === "permission") {
         if (isCurrentlyAssigned) {
-          await unassignPermissionFromUser(userId, itemId);
+          await unassignPermissionFromUser(targetId, itemId);
         } else {
-          await assignPermissionToUser(userId, itemId);
+          await assignPermissionToUser(targetId, itemId);
         }
       } else {
         if (isCurrentlyAssigned) {
-          await unassignPermissionSetFromUser(userId, itemId);
+          await unassignPermissionSetFromUser(targetId, itemId);
         } else {
-          await assignPermissionSetToUser(userId, itemId);
+          await assignPermissionSetToUser(targetId, itemId);
         }
       }
       setSuccess(isCurrentlyAssigned ? "Unassigned successfully" : "Assigned successfully");
+      
+      // Immediately update local state so UI updates instantly without waiting for network latency
+      setAssignedUsers(prev => 
+        prev.map(a => a.userId === userId ? { ...a, assigned: !isCurrentlyAssigned } : a)
+      );
+
       await loadAssignedUsers(itemId, type);
     } catch (e) {
       setError(e.response?.data?.message || e.message || "Assignment failed");
@@ -397,7 +406,7 @@ const PermissionManager = () => {
 
   const filteredUsers = users.filter(u => {
     const term = userSearchTerm.toLowerCase();
-    return (u.fullName || "").toLowerCase().includes(term) ||
+    return (u.name || u.fullName || "").toLowerCase().includes(term) ||
            (u.userName || "").toLowerCase().includes(term) ||
            (u.email || "").toLowerCase().includes(term);
   });
@@ -471,7 +480,7 @@ const PermissionManager = () => {
                 return (
                   <tr key={user.id} style={globalStyles.tableRow}>
                     <td style={globalStyles.tableCell}>
-                      <strong>{user.fullName || user.userName}</strong>
+                      <strong>{user.name || user.fullName || user.userName}</strong>
                     </td>
                     <td style={globalStyles.tableCell}>
                       <span style={{ color: designSystem.colors.textSecondary }}>{user.email}</span>

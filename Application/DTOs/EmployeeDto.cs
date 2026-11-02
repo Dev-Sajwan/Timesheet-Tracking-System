@@ -3,6 +3,8 @@
     public class EmployeeDto
     {
         public string? Id { get; set; }
+        public string? UserId { get; set; }
+        public string EmpCode { get; set; } = "";
         public string Name { get; set; } = "";
         public string Email { get; set; } = "";
         public string Status { get; set; } = "";

@@ -18,6 +18,7 @@ namespace Application.Interfaces
         DbSet<LeaveType> LeaveTypes { get; }
         DbSet<LeaveBalance> LeaveBalances { get; }
         DbSet<Holiday> Holidays { get; }
+        DbSet<ExpenseClaim> ExpenseClaims { get;}
         DbSet<Approval> Approvals { get; }
         DbSet<Api> Apis { get; }
         DbSet<Permission> Permissions { get; }

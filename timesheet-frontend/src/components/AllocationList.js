@@ -27,10 +27,6 @@ export default function AllocationList() {
   const [clients, setClients] = useState([]);
   const [businessUnits, setBusinessUnits] = useState([]);
 
-  // Permission check
-  // const [permissions, setPermissions] = useState([]);
-  // const hasAllocationPermission = permissions.includes("AddAllocation") || permissions.includes("ManageAllocations");
-
   // Allocation form
   const [selectedEmployees, setSelectedEmployees] = useState([]);
   const [selectedBusinessUnit, setSelectedBusinessUnit] = useState("");
@@ -44,16 +40,20 @@ export default function AllocationList() {
   const [newBUName, setNewBUName] = useState("");
   const [showAddBU, setShowAddBU] = useState(false);
 
-  // Search
+  // Search & Filter
   const [searchTerm, setSearchTerm] = useState("");
+  const [selectedEmployeeFilter, setSelectedEmployeeFilter] = useState("");
   const [formError, setFormError] = useState("");
   const [loading, setLoading] = useState(true);
 
-  // Load permissions from localStorage
-  // useEffect(() => {
-  //   const perms = JSON.parse(localStorage.getItem("permissions") || "[]");
-  //   setPermissions(perms);
-  // }, []);
+  // Check if initial employee filter was passed via localStorage / sessionStorage
+  useEffect(() => {
+    const filterEmp = localStorage.getItem("allocationEmployeeFilter");
+    if (filterEmp) {
+      setSelectedEmployeeFilter(filterEmp);
+      localStorage.removeItem("allocationEmployeeFilter");
+    }
+  }, []);
 
   // Filtered projects based on selected Business Unit
   const filteredProjects = useMemo(() => {
@@ -97,7 +97,6 @@ export default function AllocationList() {
   const loadAllocations = async () => {
     try {
       const res = await getAllocations();
-      console.log("Allocations API response:", res.data);
       setAllocations(res.data);
     } catch (error) {
       console.error("Error loading allocations:", error);
@@ -107,7 +106,6 @@ export default function AllocationList() {
   const loadEmployees = async () => {
     try {
       const res = await getEmployees();
-      console.log("Employees API response:", res.data);
       setEmployees(res.data);
     } catch (error) {
       console.error("Error loading employees:", error);
@@ -117,7 +115,6 @@ export default function AllocationList() {
   const loadProjects = async () => {
     try {
       const res = await getProjects();
-      console.log("Projects API response:", res.data);
       setProjects(res.data);
     } catch (error) {
       console.error("Error loading projects:", error);
@@ -149,18 +146,11 @@ export default function AllocationList() {
             : null
         };
 
-        console.log("Posting allocation:", allocationData);
-
         await addAllocation(allocationData);
       }
 
-      // Clear form
       resetAllocationForm();
-
-      // Close modal
       setShowAllocationModal(false);
-
-      // Refresh allocations
       await loadAllocations();
     } catch (error) {
       console.error("Error adding allocation:", error);
@@ -179,74 +169,33 @@ export default function AllocationList() {
     setEndDate("");
   };
 
-  const handleAddBusinessUnit = async () => {
-    if (!newBUName.trim()) return;
-    try {
-      await addBusinessUnit({ name: newBUName });
-      setNewBUName("");
-      setShowAddBU(false);
-      await loadBusinessUnits();
-    } catch (error) {
-      console.error("Error adding business unit:", error);
+  const handleDelete = async (allocationId) => {
+    if (!window.confirm("Are you sure you want to delete this allocation?")) {
+      return;
     }
-  };
-
-  const handleCloseModal = () => {
-    resetAllocationForm();
-    setShowAllocationModal(false);
-  };
-
-  const handleDelete = async (id) => {
     try {
-      setFormError("");
-      await deleteAllocation(id);
+      await deleteAllocation(allocationId);
       await loadAllocations();
     } catch (error) {
       console.error("Error deleting allocation:", error);
-      const msg = error.customMessage || error.response?.data?.message || "Failed to delete allocation.";
-      setFormError(msg);
-      window.alert(msg);
+      window.alert("Failed to delete allocation.");
     }
   };
 
-  const handleEmployeeSelect = (e) => {
-    const options = e.target.options;
-    const selected = [];
-
-    for (let i = 0; i < options.length; i++) {
-      if (options[i].selected) {
-        selected.push(options[i].value);
-      }
-    }
-
-    setSelectedEmployees(selected);
-  };
-
-  /*
-   * Resolve Employee
-   */
   const getEmployee = (employeeId) => {
     return employees.find(
       (emp) => String(emp.id) === String(employeeId)
     );
   };
 
-  /*
-   * Resolve Project
-   */
   const getProject = (projectId) => {
     return projects.find(
-      (project) => Number(project.projectId) === Number(projectId)
+      (proj) => Number(proj.projectId) === Number(projectId)
     );
   };
 
-  /*
-   * Resolve Client
-   */
   const getClientName = (project) => {
-    if (!project) {
-      return "";
-    }
+    if (!project) return "";
 
     const client = clients.find(
       (client) =>
@@ -256,20 +205,16 @@ export default function AllocationList() {
     return client?.clientName || "";
   };
 
-  /*
-   * Search allocations by:
-   * - Employee name
-   * - Employee email
-   * - Project name
-   * - Client name
-   */
   const filteredAllocations = allocations.filter((alloc) => {
     const employee = getEmployee(alloc.employeeId);
     const project = getProject(alloc.projectId);
     const clientName = getClientName(project);
 
-    const search = searchTerm.trim().toLowerCase();
+    if (selectedEmployeeFilter && String(alloc.employeeId) !== String(selectedEmployeeFilter)) {
+      return false;
+    }
 
+    const search = searchTerm.trim().toLowerCase();
     if (!search) {
       return true;
     }
@@ -313,9 +258,6 @@ export default function AllocationList() {
       }}
     >
       <ErrorModal message={formError} onClose={() => setFormError("")} />
-      {/* =========================================================
-          PAGE HEADER
-      ========================================================= */}
       <div
         style={{
           display: "flex",
@@ -327,557 +269,263 @@ export default function AllocationList() {
         <h2
           style={{
             margin: 0,
-            ...designSystem.typography.h1,
-            color: designSystem.colors.text
+            color: designSystem.colors.text,
+            ...designSystem.typography.h1
           }}
         >
-          Allocations
+          Project Allocations
         </h2>
-
         <Button
           variant="primary"
           onClick={() => setShowAllocationModal(true)}
-          // disabled={!hasAllocationPermission}
-          // title={!hasAllocationPermission ? "You don't have permission to assign projects" : ""}
         >
-          Assign Project
+          + Allocate Employee
         </Button>
       </div>
 
-      {/* =========================================================
-          CURRENT ALLOCATIONS
-      ========================================================= */}
-      <div style={{ ...globalStyles.cardElevated }}>
-        {/* Header + Search */}
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: designSystem.spacing.md,
-            marginBottom: designSystem.spacing.md,
-            flexWrap: "wrap"
-          }}
-        >
-          <h3
-            style={{
-              ...designSystem.typography.h3,
-              margin: 0,
-              color: designSystem.colors.text
-            }}
-          >
-            Current Allocations
-          </h3>
-
-          {/* Search */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: designSystem.spacing.xs,
-              minWidth: "300px",
-              flex: 1,
-              maxWidth: "450px"
-            }}
-          >
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search employee, project or client..."
-              style={{
-                ...globalStyles.input,
-                marginBottom: 0,
-                width: "100%"
-              }}
-            />
-
-            {searchTerm && (
-              <Button
-                variant="secondary"
-                size="small"
-                onClick={() => setSearchTerm("")}
-              >
-                Clear
-              </Button>
-            )}
-          </div>
+      {selectedEmployeeFilter && (
+        <div style={{ background: designSystem.colors.surfaceHover, padding: designSystem.spacing.sm, borderRadius: designSystem.radius.sm, marginBottom: designSystem.spacing.md, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <span>Showing allocations filtered for employee: <strong>{getEmployee(selectedEmployeeFilter)?.name || selectedEmployeeFilter}</strong></span>
+          <Button variant="secondary" size="small" onClick={() => setSelectedEmployeeFilter("")}>Clear Filter (View All)</Button>
         </div>
+      )}
 
-        {/* Search result information */}
-        {searchTerm && (
-          <div
-            style={{
-              marginBottom: designSystem.spacing.sm,
-              color: designSystem.colors.textSecondary,
-              ...designSystem.typography.body
-            }}
-          >
-            Showing {filteredAllocations.length} of {allocations.length}{" "}
-            allocation{allocations.length !== 1 ? "s" : ""}
-          </div>
-        )}
+      <div style={{ marginBottom: designSystem.spacing.md, display: "flex", gap: designSystem.spacing.md }}>
+        <input
+          type="text"
+          placeholder="Search by employee, project, or client..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          style={{
+            ...inputStyle,
+            flex: 1,
+            maxWidth: "400px"
+          }}
+        />
+      </div>
 
-        <div style={{ overflowX: "auto" }}>
-          <table style={{ ...globalStyles.table }}>
+      {loading ? (
+        <p style={{ color: designSystem.colors.textSecondary }}>Loading allocations...</p>
+      ) : (
+        <div style={globalStyles.tableWrapper}>
+          <table style={globalStyles.table}>
             <thead>
-              <tr style={{ ...globalStyles.tableHeader }}>
-                <th style={globalStyles.tableheadercell}>
-                  Employee
-                </th>
-
-                <th style={globalStyles.tableheadercell}>
-                  Business Unit
-                </th>
-
-                <th style={globalStyles.tableheadercell}>
-                  Project
-                </th>
-
-                <th style={globalStyles.tableheadercell}>
-                  Client
-                </th>
-
-                <th style={globalStyles.tableheadercell}>
-                  Allocation %
-                </th>
-
-                <th style={globalStyles.tableheadercell}>
-                  Start Date
-                </th>
-
-                <th style={globalStyles.tableheadercell}>
-                  End Date
-                </th>
-
-                <th style={globalStyles.tableheadercell}>
-                  Actions
-                </th>
+              <tr style={globalStyles.tableHeader}>
+                <th style={globalStyles.tableheadercell}>Employee Name</th>
+                <th style={globalStyles.tableheadercell}>Project Name</th>
+                <th style={globalStyles.tableheadercell}>Client</th>
+                <th style={globalStyles.tableheadercell}>Allocation %</th>
+                <th style={globalStyles.tableheadercell}>Start Date</th>
+                <th style={globalStyles.tableheadercell}>End Date</th>
+                <th style={{ ...globalStyles.tableheadercell, textAlign: "center" }}>Actions</th>
               </tr>
             </thead>
-
             <tbody>
-              {loading ? (
+              {filteredAllocations.map((alloc) => {
+                const employee = getEmployee(alloc.employeeId);
+                const project = getProject(alloc.projectId);
+                const clientName = getClientName(project);
+
+                return (
+                  <tr key={alloc.allocationId} style={globalStyles.tableRowEven}>
+                    <td style={globalStyles.tableCell}>
+                      {employee ? employee.name : alloc.employeeId}
+                    </td>
+                    <td style={globalStyles.tableCell}>
+                      {project ? project.projectName : alloc.projectId}
+                    </td>
+                    <td style={globalStyles.tableCell}>{clientName}</td>
+                    <td style={globalStyles.tableCell}>{alloc.allocationPercent}%</td>
+                    <td style={globalStyles.tableCell}>{formatDate(alloc.startDate)}</td>
+                    <td style={globalStyles.tableCell}>
+                      {formatDate(alloc.endDate) || "Ongoing"}
+                    </td>
+                    <td style={{ ...globalStyles.tableCell, textAlign: "center" }}>
+                      <Button
+                        variant="secondary"
+                        size="small"
+                        onClick={() => handleDelete(alloc.allocationId)}
+                        style={{ color: designSystem.colors.error }}
+                      >
+                        Delete
+                      </Button>
+                    </td>
+                  </tr>
+                );
+              })}
+              {filteredAllocations.length === 0 && (
                 <tr>
-                  <td colSpan="8" style={{ textAlign: "center", padding: designSystem.spacing.xl }}>
-                    <div style={{ display: "inline-block", width: "32px", height: "32px", border: "4px solid rgba(0,0,0,0.1)", borderTopColor: designSystem.colors.primary, borderRadius: "50%", animation: "spin 1s linear infinite" }} />
-                    <style>{`@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`}</style>
-                    <div style={{ marginTop: designSystem.spacing.sm, color: designSystem.colors.textSecondary, ...designSystem.typography.body }}>Loading allocations...</div>
+                  <td
+                    colSpan="7"
+                    style={{
+                      ...globalStyles.tableCell,
+                      textAlign: "center",
+                      color: designSystem.colors.textSecondary,
+                      padding: designSystem.spacing.lg
+                    }}
+                  >
+                    No allocations found.
                   </td>
                 </tr>
-              ) : (
-                filteredAllocations.map((alloc) => {
-                  const emp = getEmployee(alloc.employeeId);
-                  const proj = getProject(alloc.projectId);
-                  const clientName = getClientName(proj);
-
-                  return (
-                    <tr
-                      key={alloc.allocationId}
-                      style={{ ...globalStyles.tableRow }}
-                    >
-                      <td style={{ ...globalStyles.tableCell }}>
-                        {emp
-                          ? `${emp.name} (${emp.email})`
-                          : `Employee ${alloc.employeeId}`}
-                      </td>
-
-                      <td style={{ ...globalStyles.tableCell }}>
-                        {businessUnits.find(bu => bu.businessUnitId === alloc.businessUnitId)?.name || "—"}
-                      </td>
-
-                      <td style={{ ...globalStyles.tableCell }}>
-                        {proj
-                          ? proj.projectName
-                          : `Project ${alloc.projectId}`}
-                      </td>
-
-                      <td style={{ ...globalStyles.tableCell }}>
-                        {clientName ||
-                          proj?.clientId ||
-                          "—"}
-                      </td>
-
-                      <td style={{ ...globalStyles.tableCell }}>
-                        {alloc.allocationPercent}%
-                      </td>
-
-                      <td style={{ ...globalStyles.tableCell }}>
-                        {formatDate(alloc.startDate)}
-                      </td>
-
-                      <td style={{ ...globalStyles.tableCell }}>
-                        {formatDate(alloc.endDate)}
-                      </td>
-
-                      <td style={{ ...globalStyles.tableCell }}>
-                        <Button
-                          variant="danger"
-                          size="small"
-                          onClick={() =>
-                            handleDelete(
-                              alloc.allocationId
-                            )
-                          }
-                        >
-                          Remove
-                        </Button>
-                      </td>
-                    </tr>
-                  );
-                })
               )}
             </tbody>
           </table>
         </div>
+      )}
 
-        {filteredAllocations.length === 0 && (
-          <p
-            style={{
-              textAlign: "center",
-              padding: designSystem.spacing.xl,
-              color: designSystem.colors.textSecondary,
-              ...designSystem.typography.body
-            }}
-          >
-            {searchTerm
-              ? "No allocations found matching your search."
-              : "No allocations configured yet."}
-          </p>
-        )}
-      </div>
-
-      {/* =========================================================
-          ASSIGN PROJECT MODAL
-      ========================================================= */}
+      {/* Modal for adding allocation */}
       {showAllocationModal && (
         <div
-          onClick={handleCloseModal}
           style={{
             position: "fixed",
             top: 0,
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: "rgba(0, 0, 0, 0.45)",
+            background: "rgba(0,0,0,0.5)",
             display: "flex",
-            alignItems: "center",
             justifyContent: "center",
-            zIndex: 1000,
-            padding: designSystem.spacing.lg
+            alignItems: "center",
+            zIndex: designSystem.zIndex.modal
           }}
         >
           <div
-            onClick={(e) => e.stopPropagation()}
             style={{
-              ...globalStyles.cardElevated,
+              background: designSystem.colors.surface,
+              padding: designSystem.spacing.lg,
+              borderRadius: designSystem.radius.lg,
               width: "100%",
-              maxWidth: "900px",
-              maxHeight: "90vh",
-              overflowY: "auto",
-              position: "relative"
+              maxWidth: "500px",
+              boxShadow: designSystem.shadows.elevation16
             }}
           >
-            {/* Modal Header */}
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginBottom: designSystem.spacing.lg,
-                paddingBottom: designSystem.spacing.md,
-                borderBottom: "1px solid #e5e7eb"
-              }}
-            >
-              <div>
-                <h3
-                  style={{
-                    ...designSystem.typography.h2,
-                    margin: 0,
-                    color: designSystem.colors.text
-                  }}
-                >
-                  Assign Project
-                </h3>
+            <h3 style={{ ...designSystem.typography.h2, margin: `0 0 ${designSystem.spacing.md} 0` }}>
+              Allocate Employee to Project
+            </h3>
 
-                <div
-                  style={{
-                    marginTop: designSystem.spacing.xs,
-                    color: designSystem.colors.textSecondary,
-                    ...designSystem.typography.body
-                  }}
-                >
-                  Assign one or more employees to a project.
-                </div>
-                {/* {!hasAllocationPermission && (
-                  <div
-                    style={{
-                      marginTop: designSystem.spacing.sm,
-                      padding: designSystem.spacing.sm,
-                      background: "#fff5f5",
-                      border: `1px solid ${designSystem.colors.error}`,
-                      borderRadius: designSystem.radius,
-                      color: designSystem.colors.error,
-                      ...designSystem.typography.body
-                    }}
-                  >
-                    ⚠️ You don't have permission to assign projects. Contact your administrator.
-                  </div>
-                )} */}
-              </div>
+            <div style={{ marginBottom: designSystem.spacing.sm }}>
+              <label style={labelStyle}>Business Unit</label>
+              <select
+                value={selectedBusinessUnit}
+                onChange={(e) => {
+                  setSelectedBusinessUnit(e.target.value);
+                  setSelectedProject("");
+                }}
+                style={selectStyle}
+              >
+                <option value="">-- Select Business Unit --</option>
+                {businessUnits.map((bu) => (
+                  <option key={bu.businessUnitId} value={bu.businessUnitId}>
+                    {bu.name}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-              <button
-                type="button"
-                onClick={handleCloseModal}
-                aria-label="Close"
+            <div style={{ marginBottom: designSystem.spacing.sm }}>
+              <label style={labelStyle}>Project</label>
+              <select
+                value={selectedProject}
+                onChange={(e) => setSelectedProject(e.target.value)}
+                style={selectStyle}
+                disabled={!selectedBusinessUnit}
+              >
+                <option value="">-- Select Project --</option>
+                {filteredProjects.map((p) => (
+                  <option key={p.projectId} value={p.projectId}>
+                    {p.projectName}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div style={{ marginBottom: designSystem.spacing.sm }}>
+              <label style={labelStyle}>Employees (Select multiple)</label>
+              <div
                 style={{
-                  border: "none",
-                  background: "transparent",
-                  fontSize: "24px",
-                  cursor: "pointer",
-                  color: designSystem.colors.textSecondary,
-                  lineHeight: 1
+                  maxHeight: "150px",
+                  overflowY: "auto",
+                  border: `1px solid ${designSystem.colors.divider}`,
+                  borderRadius: designSystem.radius.sm,
+                  padding: designSystem.spacing.xs
                 }}
               >
-                ×
-              </button>
-            </div>
-
-            {/* =====================================================
-                ALLOCATION FORM
-            ===================================================== */}
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns:
-                  "repeat(auto-fit, minmax(250px, 1fr))",
-                gap: designSystem.spacing.md
-              }}
-            >
-              {/* Business Unit */}
-<div>
-                <label style={labelStyle}>
-                  Business Unit
-                </label>
-
-                <select
-                  value={selectedBusinessUnit}
-                  onChange={(e) => {
-                    if (e.target.value === "add") {
-                      setShowAddBU(true);
-                      setSelectedBusinessUnit("");
-                    } else {
-                      setSelectedBusinessUnit(e.target.value);
-                      setSelectedProject("");
-                    }
-                  }}
-                  style={selectStyle}
-                >
-                  <option value="">
-                    Select Business Unit
-                  </option>
-
-                  {businessUnits.map((bu) => (
-                    <option
-                      key={bu.businessUnitId}
-                      value={bu.businessUnitId}
-                    >
-                      {bu.name}
-                    </option>
-                  ))}
-                  <option value="add" style={{ color: designSystem.colors.primary, fontWeight: 600 }}>
-                    ➕ Add New Business Unit
-                  </option>
-                </select>
-
-                {showAddBU && (
-                  <div style={{ marginTop: designSystem.spacing.sm, border: `1px solid ${designSystem.colors.primary}`, borderRadius: designSystem.radius, padding: designSystem.spacing.sm }}>
-                    <div style={{ display: "flex", gap: designSystem.spacing.sm, flexWrap: "wrap", alignItems: "flex-end" }}>
-                      <div style={{ flex: 1, minWidth: "200px" }}>
-                        <label style={{ display: "block", marginBottom: designSystem.spacing.xs, ...designSystem.typography.bodyMedium }}>Business Unit Name</label>
-                        <input
-                          type="text"
-                          placeholder="Enter Business Unit Name"
-                          value={newBUName}
-                          onChange={(e) => setNewBUName(e.target.value)}
-                          style={inputStyle}
-                        />
-                      </div>
-                      <Button variant="primary" onClick={handleAddBusinessUnit}>Save BU</Button>
-                      <Button variant="secondary" onClick={() => { setShowAddBU(false); setNewBUName(""); }}>Cancel</Button>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Project */}
-              <div>
-                <label style={labelStyle}>
-                  Project
-                </label>
-
-                <select
-                  value={selectedProject}
-                  onChange={(e) =>
-                    setSelectedProject(e.target.value)
-                  }
-                  style={selectStyle}
-                >
-                  <option value="">
-                    Select Project
-                  </option>
-
-                  {filteredProjects.map((proj) => (
-                    <option
-                      key={proj.projectId}
-                      value={proj.projectId}
-                    >
-                      {proj.projectName} - (
-                      {clients.find(
-                        (c) =>
-                          Number(c.clientId) ===
-                          Number(proj.clientId)
-                      )?.clientName ||
-                        proj.clientId}
-                      )
-                    </option>
-                  ))}
-                </select>
-
-                {!selectedBusinessUnit && (
-                  <div style={{ fontSize: "12px", color: designSystem.colors.textSecondary, marginTop: 4 }}>
-                    Select a Business Unit first to filter projects
-                  </div>
-                )}
-              </div>
-
-              {/* Employees */}
-              <div>
-                <label style={labelStyle}>
-                  Employees
-                </label>
-
-                <select
-                  multiple
-                  value={selectedEmployees}
-                  onChange={handleEmployeeSelect}
-                  style={{
-                    ...selectStyle,
-                    minHeight: "120px"
-                  }}
-                >
-                  {employees.map((emp) => (
-                    <option
-                      key={emp.id}
-                      value={emp.id}
-                    >
-                      {emp.name} - {emp.email}
-                    </option>
-                  ))}
-                </select>
-
-                <div
-                  style={{
-                    marginTop: `-${designSystem.spacing.xs}`,
-                    marginBottom: designSystem.spacing.sm,
-                    color:
-                      designSystem.colors.textSecondary,
-                    fontSize: "12px"
-                  }}
-                >
-                  Hold Ctrl/Cmd to select multiple
-                  employees.
-                </div>
-              </div>
-
-              {/* Allocation Percentage */}
-              <div>
-                <label style={labelStyle}>
-                  Allocation %
-                </label>
-
-                <input
-                  type="number"
-                  value={allocationPercent}
-                  onChange={(e) =>
-                    setAllocationPercent(
-                      e.target.value
-                    )
-                  }
-                  placeholder="Enter %"
-                  style={inputStyle}
-                  min="1"
-                  max="100"
-                />
-              </div>
-
-              {/* Start Date */}
-              <div>
-                <label style={labelStyle}>
-                  Start Date
-                </label>
-
-                <input
-                  type="date"
-                  value={startDate}
-                  onChange={(e) =>
-                    setStartDate(e.target.value)
-                  }
-                  style={inputStyle}
-                />
-              </div>
-
-              {/* End Date */}
-              <div>
-                <label style={labelStyle}>
-                  End Date (optional)
-                </label>
-
-                <input
-                  type="date"
-                  value={endDate}
-                  min={startDate || undefined}
-                  onChange={(e) =>
-                    setEndDate(e.target.value)
-                  }
-                  style={inputStyle}
-                />
+                {employees.map((emp) => (
+                  <label
+                    key={emp.id}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: designSystem.spacing.xs,
+                      padding: "4px 8px",
+                      cursor: "pointer"
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedEmployees.includes(emp.id)}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setSelectedEmployees([...selectedEmployees, emp.id]);
+                        } else {
+                          setSelectedEmployees(selectedEmployees.filter(id => id !== emp.id));
+                        }
+                      }}
+                    />
+                    <span>{emp.name} ({emp.email})</span>
+                  </label>
+                ))}
               </div>
             </div>
 
-            {/* =====================================================
-                MODAL FOOTER
-            ===================================================== */}
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "flex-end",
-                gap: designSystem.spacing.sm,
-                marginTop: designSystem.spacing.lg,
-                paddingTop: designSystem.spacing.md,
-                borderTop: "1px solid #e5e7eb"
-              }}
-            >
+            <div style={{ marginBottom: designSystem.spacing.sm }}>
+              <label style={labelStyle}>Allocation Percentage (%)</label>
+              <input
+                type="number"
+                min="1"
+                max="100"
+                placeholder="e.g. 100"
+                value={allocationPercent}
+                onChange={(e) => setAllocationPercent(e.target.value)}
+                style={inputStyle}
+              />
+            </div>
+
+            <div style={{ marginBottom: designSystem.spacing.sm }}>
+              <label style={labelStyle}>Start Date</label>
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                style={inputStyle}
+              />
+            </div>
+
+            <div style={{ marginBottom: designSystem.spacing.md }}>
+              <label style={labelStyle}>End Date (Optional)</label>
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                style={inputStyle}
+              />
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: designSystem.spacing.sm }}>
               <Button
                 variant="secondary"
-                onClick={handleCloseModal}
+                onClick={() => {
+                  setShowAllocationModal(false);
+                  resetAllocationForm();
+                }}
               >
                 Cancel
               </Button>
-
               <Button
                 variant="primary"
                 onClick={handleAdd}
-                disabled={
-                  // !hasAllocationPermission ||
-                  !selectedBusinessUnit ||
-                  !selectedProject ||
-                  selectedEmployees.length === 0 ||
-                  !allocationPercent ||
-                  !startDate
-                }
               >
-                Assign Project
+                Save Allocation
               </Button>
             </div>
           </div>
@@ -886,4 +534,3 @@ export default function AllocationList() {
     </div>
   );
 }
-

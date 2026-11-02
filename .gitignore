@@ -9,3 +9,7 @@
 
 # Orphaned local worktree snapshot
 /timesheet-frontend.worktrees/
+
+
+**/WebAPI/appsettings.json
+**/WebAPI/appsettings.Development.json

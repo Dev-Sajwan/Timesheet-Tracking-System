@@ -5,6 +5,7 @@ import { designSystem, globalStyles } from "../styles/designSystem";
 import Modal from "./Modal";
 import ErrorModal from "./ErrorModal";
 import Button from "./Button";
+import Employee360View from "./Employee360View";
 import * as XLSX from "xlsx";
 import axios from "axios";
 
@@ -21,12 +22,13 @@ export default function EmployeeList() {
   const [editingEmployee, setEditingEmployee] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [showForm, setShowForm] = useState(false);
-  const [newEmployee, setNewEmployee] = useState({ name: "", email: "", department: "", status: "", profileId: "" });
+  const [newEmployee, setNewEmployee] = useState({ name: "", email: "", department: "", status: "", empCode: "" });
   const [assigningRole, setAssigningRole] = useState(null);
   const [selectedRole, setSelectedRole] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
   const [resettingPassword, setResettingPassword] = useState(null);
   const [newPassword, setNewPassword] = useState("");
+  const [viewing360Id, setViewing360Id] = useState(null);
   
   const [showBulkUpload, setShowBulkUpload] = useState(false);
   const [formError, setFormError] = useState("");
@@ -87,10 +89,11 @@ export default function EmployeeList() {
         email: newEmployee.email,
         department: newEmployee.department || "",
         status: newEmployee.status || "Active",
+        empCode: newEmployee.empCode || "",
         profileId: null
       };
       await addEmployee(payload);
-      setNewEmployee({ name: "", email: "", department: "", status: "" });
+      setNewEmployee({ name: "", email: "", department: "", status: "", empCode: "" });
       setShowForm(false);
       loadEmployees();
     } catch (error) {
@@ -109,6 +112,7 @@ export default function EmployeeList() {
         email: editingEmployee.email,
         department: editingEmployee.department || "",
         status: editingEmployee.status,
+        empCode: editingEmployee.empCode || "",
         profileId: editingEmployee.profileId !== undefined ? editingEmployee.profileId : null
       };
       await updateEmployee(editingEmployee.id, updateData);
@@ -123,7 +127,7 @@ export default function EmployeeList() {
 
   const handleAssignRole = async (employeeId, role) => {
     try {
-      await assignEmployeeRole(employeeId, role);
+      await assignEmployeeRole(employeeId, { Role: role });
       setAssigningRole(null);
       setSelectedRole("");
       loadEmployees();
@@ -260,6 +264,14 @@ export default function EmployeeList() {
   const labelStyle = { display: "block", marginBottom: designSystem.spacing.xs, color: designSystem.colors.text, ...designSystem.typography.bodyMedium };
   const inputStyle = { ...globalStyles.input, marginBottom: designSystem.spacing.sm };
 
+  if (viewing360Id) {
+    return <Employee360View employeeId={viewing360Id} onBack={() => setViewing360Id(null)} onNavigateTab={(tab) => {
+      // If parent has a way to switch tabs, e.g. via custom event or prop
+      const tabEvent = new CustomEvent("navigate-dashboard-tab", { detail: { tab } });
+      window.dispatchEvent(tabEvent);
+    }} />;
+  }
+
   return (
     <div style={{ padding: designSystem.spacing.lg, maxWidth: "1100px", margin: "0 auto", fontFamily: "Roboto, Arial, sans-serif" }}>
       <ErrorModal message={formError} onClose={() => setFormError("")} />
@@ -362,6 +374,10 @@ export default function EmployeeList() {
       {showForm && (
         <div style={{ ...globalStyles.card, marginBottom: designSystem.spacing.md }}>
           <div style={{ display: "flex", gap: designSystem.spacing.sm, flexWrap: "wrap", alignItems: "flex-end" }}>
+            <div style={{ flex: 1, minWidth: "120px" }}>
+              <label style={labelStyle}>Emp Code</label>
+              <input placeholder="e.g. EMP001" value={newEmployee.empCode} onChange={(e) => setNewEmployee({ ...newEmployee, empCode: e.target.value })} style={inputStyle} />
+            </div>
             <div style={{ flex: 1, minWidth: "140px" }}>
               <label style={labelStyle}>Name</label>
               <input placeholder="Name" value={newEmployee.name} onChange={(e) => setNewEmployee({ ...newEmployee, name: e.target.value })} style={inputStyle} />
@@ -401,6 +417,7 @@ export default function EmployeeList() {
         <table style={{ ...globalStyles.table }}>
           <thead>
             <tr style={{ ...globalStyles.tableHeader }}>
+              <th style={globalStyles.tableheadercell}>Emp Code</th>
               <th style={globalStyles.tableheadercell}>Name</th>
               <th style={globalStyles.tableheadercell}>Email</th>
               <th style={globalStyles.tableheadercell}>Roles</th>
@@ -411,11 +428,13 @@ export default function EmployeeList() {
           <tbody>
             {currentEmployees.map((emp) => (
               <tr key={emp.id} style={{ ...globalStyles.tableRowEven }}>
+                <td style={{ ...globalStyles.tableCell }}>{emp.empCode || "—"}</td>
                 <td style={{ ...globalStyles.tableCell }}>{emp.name}</td>
                 <td style={{ ...globalStyles.tableCell }}>{emp.email}</td>
                 <td style={{ ...globalStyles.tableCell }}>{formatRoles(emp.roles)}</td>
                 <td style={{ ...globalStyles.tableCell }}>{emp.status}</td>
                 <td style={{ ...globalStyles.tableCell }}>
+                  <Button variant="secondary" size="small" onClick={() => setViewing360Id(emp.id)} style={{ marginRight: designSystem.spacing.xs, background: designSystem.colors.primary, color: "white" }}>360°</Button>
                   <Button variant="secondary" size="small" onClick={() => setSelectedEmployee(emp)} style={{ marginRight: designSystem.spacing.xs }}>View</Button>
                   <Button variant="secondary" size="small" onClick={() => setEditingEmployee(emp)} style={{ marginRight: designSystem.spacing.xs }}>Edit</Button>
                   {isAdmin && (
@@ -470,6 +489,8 @@ export default function EmployeeList() {
       >
         {editingEmployee && (
           <div>
+            <label style={labelStyle}>Employee Code</label>
+            <input placeholder="Employee Code" value={editingEmployee.empCode} onChange={(e) => setEditingEmployee({ ...editingEmployee, empCode: e.target.value.toUpperCase() })} style={inputStyle} />
             <label style={labelStyle}>Name</label>
             <input placeholder="Name" value={editingEmployee.name} onChange={(e) => setEditingEmployee({ ...editingEmployee, name: e.target.value })} style={inputStyle} />
             <label style={labelStyle}>Email</label>

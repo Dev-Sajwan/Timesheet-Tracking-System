@@ -21,6 +21,7 @@ namespace Infrastructure.Persistence
         public DbSet<LeaveType> LeaveTypes { get; set; }
         public DbSet<LeaveBalance> LeaveBalances { get; set; }
         public DbSet<Holiday> Holidays { get; set; }
+        public DbSet<ExpenseClaim> ExpenseClaims { get; set; }
         public DbSet<Approval> Approvals { get; set; }
         public DbSet<Api> Apis { get; set; }
         public DbSet<Permission> Permissions { get; set; }
@@ -36,18 +37,25 @@ namespace Infrastructure.Persistence
             base.OnModelCreating(builder);
 
             builder.Entity<Employee>()
-                .HasOne(e => e.User)
-                .WithOne()
-                .HasForeignKey<Employee>(e => e.UserId);
+                .HasIndex(e => e.EmpCode)
+                .IsUnique()
+                .HasFilter("[EmpCode] IS NOT NULL AND [EmpCode] != ''");
 
             builder.Entity<Project>()
                 .HasIndex(p => new { p.ClientId, p.ProjectName })
                 .IsUnique();
+            builder.Entity<ExpenseClaim>().Property(e => e.Amount).HasColumnType("decimal(18,2)");
 
             builder.Entity<Project>()
-                .HasOne(p => p.BusinessUnit)
-                .WithMany(b => b.Projects)
-                .HasForeignKey(p => p.BusinessUnitId)
+                .HasOne(p => p.ProjectHead)
+                .WithMany()
+                .HasForeignKey(p => p.ProjectHeadId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.Entity<Project>()
+                .HasOne(p => p.ProjectLead)
+                .WithMany()
+                .HasForeignKey(p => p.ProjectLeadId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             builder.Entity<Allocation>()

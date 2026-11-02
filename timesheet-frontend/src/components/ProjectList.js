@@ -8,7 +8,8 @@ import {
   addClient,
   getBusinessUnits,
   addBusinessUnit,
-  updateProject
+  updateProject,
+  getEmployees
 } from "../Services/Api";
 import { designSystem, globalStyles } from "../styles/designSystem";
 import Button from "./Button";
@@ -37,7 +38,9 @@ const emptyProject = () => ({
   clientId: "",
   businessUnitId: "",
   startDate: "",
-  endDate: ""
+  endDate: "",
+  projectHeadId: "",
+  projectLeadId: ""
 });
 
 const modalOverlayStyle = {
@@ -68,6 +71,7 @@ export default function ProjectList() {
   const [projects, setProjects] = useState([]);
   const [clients, setClients] = useState([]);
   const [businessUnits, setBusinessUnits] = useState([]);
+  const [employees, setEmployees] = useState([]);
 
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedProject, setSelectedProject] = useState(null);
@@ -128,10 +132,20 @@ export default function ProjectList() {
       await Promise.all([
         loadProjects(),
         loadClients(),
-        loadBusinessUnits()
+        loadBusinessUnits(),
+        loadEmployees()
       ]);
     } catch (error) {
       console.error("Error loading project data:", error);
+    }
+  };
+
+  const loadEmployees = async () => {
+    try {
+      const res = await getEmployees();
+      setEmployees(Array.isArray(res.data) ? res.data : []);
+    } catch (error) {
+      console.error("Error loading employees:", error);
     }
   };
 
@@ -299,7 +313,9 @@ export default function ProjectList() {
         clientId: Number(newProject.clientId),
         businessUnitId: Number(newProject.businessUnitId),
         startDate: newProject.startDate,
-        endDate: newProject.endDate || null
+        endDate: newProject.endDate || null,
+        projectHeadId: newProject.projectHeadId || null,
+        projectLeadId: newProject.projectLeadId || null
       };
 
       await addProject(payload);
@@ -344,7 +360,9 @@ export default function ProjectList() {
         clientId: Number(editingProject.clientId),
         businessUnitId: Number(editingProject.businessUnitId),
         startDate: editingProject.startDate || null,
-        endDate: editingProject.endDate || null
+        endDate: editingProject.endDate || null,
+        projectHeadId: editingProject.projectHeadId || null,
+        projectLeadId: editingProject.projectLeadId || null
       };
 
       await updateProject(editingProject.projectId, payload);
@@ -655,6 +673,8 @@ export default function ProjectList() {
             <tr style={globalStyles.tableHeader}>
               <th style={globalStyles.tableheadercell}>Project Name</th>
               <th style={globalStyles.tableheadercell}>Client</th>
+              <th style={globalStyles.tableheadercell}>Project Head</th>
+              <th style={globalStyles.tableheadercell}>Project Lead</th>
               <th style={globalStyles.tableheadercell}>Action</th>
             </tr>
           </thead>
@@ -671,6 +691,14 @@ export default function ProjectList() {
 
                 <td style={globalStyles.tableCell}>
                   {getClientName(project.clientId)}
+                </td>
+
+                <td style={globalStyles.tableCell}>
+                  {project.projectHeadName || "—"}
+                </td>
+
+                <td style={globalStyles.tableCell}>
+                  {project.projectLeadName || "—"}
                 </td>
 
                 <td
@@ -1053,6 +1081,40 @@ export default function ProjectList() {
               />
               {renderFieldError("endDate")}
               {renderFieldError("EndDate")}
+            </div>
+
+            {/* Project Head */}
+            <div style={fieldContainerStyle}>
+              <label style={labelStyle}>Project Head (Approver)</label>
+              <select
+                value={formProject.projectHeadId || ""}
+                onChange={(e) => updateFormField("projectHeadId", e.target.value)}
+                style={selectStyle}
+              >
+                <option value="">-- None / Select Project Head --</option>
+                {employees.map((emp) => (
+                  <option key={emp.id} value={emp.id}>
+                    {emp.name} ({emp.email}) {emp.empCode ? `[${emp.empCode}]` : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Project Lead */}
+            <div style={fieldContainerStyle}>
+              <label style={labelStyle}>Project Lead</label>
+              <select
+                value={formProject.projectLeadId || ""}
+                onChange={(e) => updateFormField("projectLeadId", e.target.value)}
+                style={selectStyle}
+              >
+                <option value="">-- None / Select Project Lead --</option>
+                {employees.map((emp) => (
+                  <option key={emp.id} value={emp.id}>
+                    {emp.name} ({emp.email}) {emp.empCode ? `[${emp.empCode}]` : ""}
+                  </option>
+                ))}
+              </select>
             </div>
 
             {/* Popup buttons */}

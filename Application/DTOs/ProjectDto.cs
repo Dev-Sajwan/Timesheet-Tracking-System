@@ -13,6 +13,11 @@ namespace Application.DTOs
         [Required(ErrorMessage = "Start date is required.")]
         public DateTime StartDate { get; set; }
         public DateTime? EndDate { get; set; }
+
+        public string? ProjectHeadId { get; set; }
+        public string? ProjectLeadId { get; set; }
+        public string? ProjectHeadName { get; set; }
+        public string? ProjectLeadName { get; set; }
     }
 
 

@@ -1,153 +1,135 @@
-import axios from "axios";
+import axios from 'axios';
 
-const API = axios.create({
-  baseURL: "http://localhost:5162/api", // backend base URL
+const API_BASE_URL = 'http://localhost:5162/api';
+
+const api = axios.create({
+  baseURL: API_BASE_URL,
+  headers: {
+    'Content-Type': 'application/json',
+  },
 });
 
-// Interceptor to add authorization token to requests and handle 403 Forbidden
-API.interceptors.request.use((config) => {
-  const token = localStorage.getItem("token");
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
-});
+api.interceptors.request.use(
+  (config) => {
+    const token = localStorage.getItem('token');
+    if (token) {
+      config.headers['Authorization'] = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
 
-API.interceptors.response.use(
+api.interceptors.response.use(
   (response) => response,
   (error) => {
-    let message = "An error occurred while processing your request";
-    if (error.response && error.response.status === 403) {
-      message = "You do not have permission to perform this operation.";
-    } else if (error.response && error.response.data) {
-      if (typeof error.response.data === "string") {
-        message = error.response.data;
-      } else if (error.response.data.message) {
-        message = error.response.data.message;
-      } else if (error.response.data.Message) {
-        message = error.response.data.Message;
-      } else if (error.response.data.title) {
-        message = error.response.data.title;
-      }
-    } else if (error.message) {
-      message = error.message;
-    }
-    
-    error.customMessage = message;
+    const message = error.response?.data?.message || error.message || 'An error occurred';
+    window.dispatchEvent(new CustomEvent('api-error', { detail: { message } }));
     return Promise.reject(error);
   }
 );
 
-// Auth
-export const login = (data) => API.post("/auth/login", data);
-export const getMyPermissions = () => API.get("/permissions/my-permissions");
+export const login = (credentials) => api.post('/auth/login', credentials);
+export const register = (data) => api.post('/auth/register', data);
+export const forgotPassword = (data) => api.post('/auth/forgot-password', data);
+export const resetPassword = (data) => api.post('/auth/reset-password', data);
 
-// Permissions (granular API access)
-export const getAllApis = () => API.get("/permissions/apis");
-export const getAllPermissions = () => API.get("/permissions/permissions");
-export const createPermission = (data) => API.post("/permissions/permissions", data);
-export const updatePermission = (id, data) => API.put(`/permissions/permissions/${id}`, data);
-export const deletePermission = (id) => API.delete(`/permissions/permissions/${id}`);
+// Employees - Controller route: api/employee (supports both /employee and /employees)
+export const getEmployees = () => api.get('/employee');
+export const getUsers = () => api.get('/employee');
+export const getEmployeeById = (id) => api.get(`/employee/${id}`);
+export const getUserProfile = (id) => api.get(`/profile/users/${id}/profile`);
+export const updateEmployee = (id, data) => api.put(`/employee/${id}`, data);
+export const createEmployee = (data) => api.post('/employee', data);
+export const addEmployee = (data) => api.post('/employee', data);
+export const deleteEmployee = (id) => api.delete(`/employee/${id}`);
+export const resetEmployeePassword = (id, data) => api.post(`/employee/${id}/reset-password`, data);
+export const getRoles = () => api.get('/admin/roles');
+export const getEmployeeRoles = (id) => api.get(`/employee/${id}/roles`);
+export const assignEmployeeRole = (id, data) => api.put(`/employee/${id}/roles`, data);
 
-// Permission Sets (groups of permissions)
-export const getPermissionSets = () => API.get("/permissions/permission-sets");
-export const createPermissionSet = (data) => API.post("/permissions/permission-sets", data);
-export const updatePermissionSet = (id, data) => API.put(`/permissions/permission-sets/${id}`, data);
-export const deletePermissionSet = (id) => API.delete(`/permissions/permission-sets/${id}`);
+// Projects - Controller route: api/projects
+export const getProjects = () => api.get('/projects');
+export const createProject = (data) => api.post('/projects', data);
+export const addProject = (data) => api.post('/projects', data);
+export const updateProject = (id, data) => api.put(`/projects/${id}`, data);
+export const deleteProject = (id) => api.delete(`/projects/${id}`);
 
-// User Permission Assignments (direct permissions)
-export const getUserPermissions = (userId) => API.get(`/permissions/users/${userId}/permissions`);
-export const assignPermissionToUser = (userId, permissionId) => API.post(`/permissions/users/${userId}/permissions`, { permissionId });
-export const unassignPermissionFromUser = (userId, permissionId) => API.delete(`/permissions/users/${userId}/permissions/${permissionId}`);
+// Clients - Controller route: api/clients
+export const getClients = () => api.get('/clients');
+export const createClient = (data) => api.post('/clients', data);
+export const addClient = (data) => api.post('/clients', data);
 
-// User Permission Set Assignments
-export const getUserPermissionSets = (userId) => API.get(`/permissions/users/${userId}/permission-sets`);
-export const assignPermissionSetToUser = (userId, permissionSetId) => API.post(`/permissions/users/${userId}/permission-sets`, { permissionSetId });
-export const unassignPermissionSetFromUser = (userId, permissionSetId) => API.delete(`/permissions/users/${userId}/permission-sets/${permissionSetId}`);
+// BusinessUnits - Controller route: api/businessunits
+export const getBusinessUnits = () => api.get('/businessunits');
+export const addBusinessUnit = (data) => api.post('/businessunits', data);
 
-// Roles (admin)
-export const getRoles = () => API.get("/admin/roles");
+// Allocations - Controller route: api/allocations
+export const getAllocations = () => api.get('/allocations');
+export const getAllocationsByEmployee = (employeeId) => api.get(`/allocations/employee/${employeeId}`);
+export const createAllocation = (data) => api.post('/allocations', data);
+export const addAllocation = (data) => api.post('/allocations', data);
+export const deleteAllocation = (id) => api.delete(`/allocations/${id}`);
 
-// Profiles
-export const getProfiles = () => API.get("/profile/profiles");
-export const createProfile = (data) => API.post("/profile/profiles", data);
-export const updateProfile = (id, data) => API.put(`/profile/profiles/${id}`, data);
-export const deleteProfile = (id) => API.delete(`/profile/profiles/${id}`);
-export const getUsers = () => API.get("/profile/users");
-export const assignProfileToUser = (userId, profileId) => API.put(`/profile/users/${userId}/profile`, { profileId });
-export const getUserProfile = (userId) => API.get(`/profile/users/${userId}/profile`);
-export const forgotPassword = (data) => API.post("/auth/forgot-password", data);
-export const resetPassword = (data) => API.post("/auth/reset-password", data);
+// Timesheets - Controller route: api/timesheets
+export const getTimesheets = () => api.get('/timesheets');
+export const getAllTimesheets = () => api.get('/timesheets');
+export const getTimesheetsByEmployee = (employeeId) => api.get(`/timesheets/employee/${employeeId}`);
+export const submitTimesheet = (data) => api.post('/timesheets', data);
+export const saveTimesheetDraft = (data) => api.post('/timesheets/draft', data);
+export const approveTimesheet = (id, data) => api.put(`/timesheets/approve/${id}`, data);
+export const rejectTimesheet = (id, approverName, comments) => api.put(`/timesheets/approve/${id}`, { approvalStatus: "Rejected", approverName, comments });
+export const submitBatchTimesheet = (data) => api.post('/timesheets/batch', data);
+export const deleteTimesheet = (id) => api.delete(`/timesheets/${id}`);
 
-// Timesheets
-export const submitTimesheet = (data) => API.post("/timesheets", data);
-export const submitBatchTimesheet = (data) => API.post("/timesheets/batch", data);
-export const saveTimesheetDraft = (data) => API.post("/timesheets/draft", data);
-export const getTimesheetsByEmployee = (employeeId) => API.get(`/timesheets/employee/${employeeId}`);
-export const getAllTimesheets = () => API.get("/timesheets");
-export const deleteTimesheet = (id) => API.delete(`/timesheets/${id}`);
+// Holidays - Controller route: api/holidays
+export const getHolidays = () => api.get('/holidays');
+export const createHoliday = (data) => api.post('/holidays', data);
+export const addHoliday = (data) => api.post('/holidays', data);
+export const updateHoliday = (id, data) => api.put(`/holidays/${id}`, data);
+export const deleteHoliday = (id) => api.delete(`/holidays/${id}`);
 
-// Employees
-export const addEmployee = (data) => API.post("/employees", data);
-export const getEmployees = () => API.get("/employees");
-export const getEmployeeById = (id) => API.get(`/employees/${id}`);
-export const deleteEmployee = (id) => API.delete(`/employees/${id}`);
-// Update employee (PUT request)
-export const updateEmployee = (id, employee) =>
-  API.put(`/employees/${id}`, employee);
-// Role management (Admin only)
-export const getEmployeeRoles = (id) => API.get(`/employees/${id}/roles`);
-export const assignEmployeeRole = (id, role) => API.put(`/employees/${id}/roles`, { role });
-export const resetEmployeePassword = (id, newPassword) => API.post(`/employees/${id}/reset-password`, { newPassword });
+// Leave Records - Controller route: api/leaverecords
+export const getLeaveRecords = () => api.get('/leaverecords');
+export const getLeaveBalances = (employeeId, year) => api.get(`/leaverecords/balances/${employeeId}?year=${year}`);
+export const getLeaveRecordsByEmployee = (employeeId) => api.get(`/leaverecords/employee/${employeeId}`);
+export const applyLeave = (data) => api.post('/leaverecords/apply', data);
+export const getLeaveTypes = () => api.get('/leaverecords/types');
+export const cancelLeave = (id, employeeId) => api.post(`/leaverecords/${id}/cancel?employeeId=${employeeId}`);
+export const adjustLeaveBalance = (data) => api.post('/leaverecords/balances/adjust', data);
+export const updateLeaveTypeQuota = (id, quota) => api.put(`/leaverecords/types/${id}/quota`, quota);
+export const processLeaveApproval = (data) => api.post('/leaverecords/approve', { LeaveRecordId: data.leaveRecordId, Action: data.status, RejectionReason: data.comments });
 
-// Projects
-export const addProject = (data) => API.post("/projects", data);
-export const getProjects = () => API.get("/projects");
-export const getProjectById = (id) => API.get(`/projects/${id}`);
-export const updateProject = (id, data) => API.put(`/projects/${id}`, data);
-export const deleteProject = (id) => API.delete(`/projects/${id}`);
+// Expenses - Controller route: api/expenses
+export const getExpenses = () => api.get('/expenses');
+export const getExpensesByEmployee = (employeeId) => api.get(`/expenses/employee/${employeeId}`);
+export const createExpense = (data) => api.post('/expenses', data);
+export const updateExpenseStatus = (id, data) => api.put(`/expenses/${id}/status`, data);
+export const deleteExpense = (id) => api.delete(`/expenses/${id}`);
 
-// Allocations
-export const addAllocation = (data) => API.post("/allocations", data);
-export const getAllocations = () => API.get("/allocations");
-export const getAllocationsByEmployee = (employeeId) => API.get(`/allocations/employee/${employeeId}`);
-export const deleteAllocation = (id) => API.delete(`/allocations/${id}`);
+// Profiles - Controller route: api/profile (actions add /profiles)
+export const getProfiles = () => api.get('/profile/profiles');
+export const createProfile = (data) => api.post('/profile/profiles', data);
+export const updateProfile = (id, data) => api.put(`/profile/profiles/${id}`, data);
+export const deleteProfile = (id) => api.delete(`/profile/profiles/${id}`);
+export const assignProfileToUser = (userId, profileId) => api.put(`/profile/users/${userId}/profile`, { ProfileId: profileId });
 
-// BenchHours
-export const addBenchHour = (data) => API.post("/benchhours", data);
-export const getBenchHours = () => API.get("/benchhours");
+// Permissions - Controller route: api/permissions
+export const getPermissionSets = () => api.get('/permissions/permission-sets');
+export const getMyPermissions = () => api.get('/permissions/my-permissions');
+export const getUserPermissionSets = (userId) => api.get(`/permissions/users/${userId}/permission-sets`);
+export const getAllPermissions = () => api.get('/permissions/permissions');
+export const getAllApis = () => api.get('/permissions/apis');
+export const getUserPermissions = (userId) => api.get(`/permissions/users/${userId}/permissions`);
+export const updatePermission = (id, data) => api.put(`/permissions/permissions/${id}`, data);
+export const deletePermission = (id) => api.delete(`/permissions/permissions/${id}`);
+export const deletePermissionSet = (id) => api.delete(`/permissions/permission-sets/${id}`);
+export const createPermission = (data) => api.post('/permissions/permissions', data);
+export const createPermissionSet = (data) => api.post('/permissions/permission-sets', data);
+export const updatePermissionSet = (id, data) => api.put(`/permissions/permission-sets/${id}`, data);
+export const assignPermissionSetToUser = (userId, setId) => api.post(`/permissions/users/${userId}/permission-sets`, { PermissionSetId: setId });
+export const unassignPermissionSetFromUser = (userId, setId) => api.delete(`/permissions/users/${userId}/permission-sets/${setId}`);
+export const assignPermissionToUser = (userId, permissionId) => api.post(`/permissions/users/${userId}/permissions`, { PermissionId: permissionId });
+export const unassignPermissionFromUser = (userId, permissionId) => api.delete(`/permissions/users/${userId}/permissions/${permissionId}`);
 
-// Clients
-export const addClient = (data) => API.post("/clients", data);
-export const getClients = () => API.get("/clients");
-
-// Business Units
-export const getBusinessUnits = () => API.get("/businessunits");
-export const addBusinessUnit = (data) => API.post("/businessunits", data);
-export const deleteBusinessUnit = (id) => API.delete(`/businessunits/${id}`);
-
-// LeaveRecords & Balances
-export const addLeaveRecord = (data) => API.post("/leaverecords", data);
-export const getLeaveRecords = () => API.get("/leaverecords");
-export const getLeaveRecordsByEmployee = (employeeId) => API.get(`/leaverecords/employee/${employeeId}`);
-export const applyLeave = (data) => API.post("/leaverecords/apply", data);
-export const cancelLeave = (id, employeeId) => API.post(`/leaverecords/${id}/cancel?employeeId=${employeeId}`);
-export const processLeaveApproval = (data) => API.post("/leaverecords/approve", data);
-export const getLeaveBalances = (employeeId, year = 2026) => API.get(`/leaverecords/balances/${employeeId}?year=${year}`);
-export const adjustLeaveBalance = (data) => API.post("/leaverecords/balances/adjust", data);
-export const getLeaveTypes = () => API.get("/leaverecords/types");
-export const updateLeaveTypeQuota = (id, quota) => API.put(`/leaverecords/types/${id}/quota`, quota, { headers: { "Content-Type": "application/json" } });
-
-// Holidays
-export const addHoliday = (data) => API.post("/holidays", data);
-export const getHolidays = () => API.get("/holidays");
-export const updateHoliday = (id, data) => API.put(`/holidays/${id}`, data);
-export const deleteHoliday = (id) => API.delete(`/holidays/${id}`);
-
-// Approvals
-export const addApproval = (data) => API.post("/approvals", data);
-export const getApprovals = () => API.get("/approvals");
-export const approveTimesheet = (timesheetId, approverName, approvedDescription, approvalType = "Manual") => 
-  API.post(`/approvals/${timesheetId}/approve?approverName=${encodeURIComponent(approverName)}&approvedDescription=${encodeURIComponent(approvedDescription)}&approvalType=${encodeURIComponent(approvalType)}`);
-export const rejectTimesheet = (timesheetId, approverName, approvedDescription, approvalType = "Manual") => 
-  API.post(`/approvals/${timesheetId}/reject?approverName=${encodeURIComponent(approverName)}&approvedDescription=${encodeURIComponent(approvedDescription)}&approvalType=${encodeURIComponent(approvalType)}`);
+export default api;

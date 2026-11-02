@@ -11,7 +11,8 @@ using WebAPI.Filters;
 namespace WebAPI.Controllers
 {
     [ApiController]
-    [Route("api/[controller]")]
+    [Route("api/employee")]
+    [Route("api/employees")]
     [Authorize]
     public class EmployeesController : ControllerBase
     {
@@ -92,6 +93,7 @@ namespace WebAPI.Controllers
                     var employee = employees.FirstOrDefault(e => e.Id == dto.Id);
                     if (employee != null)
                     {
+                        dto.UserId = employee.UserId;
                         var user = await _userManager.FindByIdAsync(employee.UserId ?? "");
                         if (user != null)
                         {
@@ -122,6 +124,7 @@ namespace WebAPI.Controllers
                 var user = new ApplicationUser
                 {
                     UserName = employeeDto.Email.Split('@')[0] + Guid.NewGuid().ToString().Substring(0,4),
+
                     Email = employeeDto.Email,
                     FullName = employeeDto.Name,
                     EmailConfirmed = true
@@ -136,6 +139,7 @@ namespace WebAPI.Controllers
                 var empEntity = new Employee
                 {
                     Id = Guid.NewGuid().ToString(),
+                    EmpCode = string.IsNullOrWhiteSpace(employeeDto.EmpCode) ? "EMP-" + new Random().Next(1000, 9999) : employeeDto.EmpCode.Trim(),
                     Name = employeeDto.Name,
                     Email = employeeDto.Email,
                     Department = employeeDto.Department ?? "",
@@ -164,6 +168,15 @@ namespace WebAPI.Controllers
                 if (string.IsNullOrWhiteSpace(dto.Email))
                 {
                     return BadRequest(new { Message = "Email is required" });
+                }
+
+                if (!string.IsNullOrWhiteSpace(dto.EmpCode))
+                {
+                    var existingEmployees = await _employeeService.GetAllAsync();
+                    if (existingEmployees.Any(e => e.EmpCode?.Trim().ToLower() == dto.EmpCode.Trim().ToLower()))
+                    {
+                        return BadRequest(new { Message = $"Employee Code '{dto.EmpCode}' already exists." });
+                    }
                 }
 
                 // Check if email already exists as Identity user
@@ -209,6 +222,7 @@ namespace WebAPI.Controllers
                 var employee = new Employee
                 {
                     Id = Guid.NewGuid().ToString(),
+                    EmpCode = string.IsNullOrWhiteSpace(dto.EmpCode) ? "EMP-" + new Random().Next(1000, 9999) : dto.EmpCode.Trim(),
                     Name = dto.Name,
                     Email = dto.Email,
                     Department = dto.Department,
@@ -254,7 +268,17 @@ namespace WebAPI.Controllers
                     return NotFound(new { Message = "Employee not found" });
                 }
 
+                if (!string.IsNullOrWhiteSpace(dto.EmpCode))
+                {
+                    var allEmps = await _employeeService.GetAllAsync();
+                    if (allEmps.Any(e => e.Id != id && e.EmpCode?.Trim().ToLower() == dto.EmpCode.Trim().ToLower()))
+                    {
+                        return BadRequest(new { Message = $"Employee Code '{dto.EmpCode}' already exists." });
+                    }
+                }
+
                 // Update only allowed fields (not Role, not UserId)
+                existingEmployee.EmpCode = dto.EmpCode;
                 existingEmployee.Name = dto.Name;
                 existingEmployee.Email = dto.Email;
                 existingEmployee.Status = dto.Status;

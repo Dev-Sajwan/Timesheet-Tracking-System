@@ -18,37 +18,35 @@ namespace Application.Services
         public async Task<IEnumerable<Timesheet>> GetAllAsync() =>
             await _timesheetRepository.GetAllAsync();
 
-        public async Task<IEnumerable<Timesheet>> GetAllAsync(string currentUserRole)
+        public async Task<IEnumerable<Timesheet>> GetAllAsync(string currentUserRole, string currentUserId, bool isSystemAdmin)
         {
-            // Admin bypass - if empty or null role, return all (admin case)
-            if (string.IsNullOrEmpty(currentUserRole))
-                return await _timesheetRepository.GetAllAsync();
-
             var allTimesheets = await _timesheetRepository.GetAllAsync();
-            
-            // Role hierarchy: L1 > L2 > L3 > L4
-            var allowedRoles = GetAllowedRoles(currentUserRole);
-            
+
+            // System Admin can view all timesheet approvals
+            if (isSystemAdmin || currentUserRole == "Admin" || currentUserRole == "L1")
+            {
+                return allTimesheets;
+            }
+
+            // Otherwise, filter timesheets where the current user is the Project Head or Project Lead of the timesheet's project
             var filteredTimesheets = new List<Timesheet>();
             foreach (var ts in allTimesheets)
             {
-                var user = await _userManager.FindByIdAsync(ts.Employee?.UserId ?? "");
-                if (user != null)
+                if (ts.Project != null)
                 {
-                    var roles = await _userManager.GetRolesAsync(user);
-                    var userRole = roles.FirstOrDefault(r => r.StartsWith("L"));
-                    if (userRole != null && allowedRoles.Contains(userRole))
+                    if (ts.Project.ProjectHeadId == currentUserId || ts.Project.ProjectLeadId == currentUserId)
                     {
                         filteredTimesheets.Add(ts);
                     }
                 }
-                else if (string.IsNullOrEmpty(currentUserRole))
-                {
-                    filteredTimesheets.Add(ts);
-                }
             }
-            
+
             return filteredTimesheets;
+        }
+
+        public async Task<IEnumerable<Timesheet>> GetAllAsync(string currentUserRole)
+        {
+            return await _timesheetRepository.GetAllAsync();
         }
 
         private List<string> GetAllowedRoles(string currentUserRole)

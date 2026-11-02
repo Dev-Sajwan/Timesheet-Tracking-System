@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { login, getMyPermissions } from "../Services/Api";
 import { jwtDecode } from "jwt-decode";
 import { designSystem, globalStyles } from "../styles/designSystem";
@@ -8,7 +8,6 @@ const Login = () => {
   const [userName, setUserName] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const navigate = useNavigate();
 
     const handleLogin = async (e) => {
       e.preventDefault();
@@ -76,7 +75,7 @@ const Login = () => {
           localStorage.setItem("permissions", JSON.stringify([]));
         }
 
-        navigate("/dashboard");
+        window.location.href = "/dashboard";
       } catch (err) {
         console.error("Login error:", err);
         setError("Invalid username or password.");

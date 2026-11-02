@@ -35,18 +35,14 @@ namespace WebAPI.Controllers
             {
                 _logger.LogInformation("Getting all timesheets");
                 
-                // Get current user's role from token
                 var currentUserRole = User.FindFirst("role")?.Value 
                     ?? User.FindFirst("http://schemas.microsoft.com/ws/2008/06/identity/claims/role")?.Value
                     ?? User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value;
                 
-                // Check if user is System Admin (profile-based)
                 var isSystemAdmin = User.FindFirst("isSystemAdmin")?.Value?.ToLower() == "true";
+                var currentEmployeeId = User.FindFirst("employeeId")?.Value ?? "";
                 
-                // If System Admin, bypass role filtering
-                string roleForFiltering = isSystemAdmin ? "" : currentUserRole;
-                
-                var timesheets = await _timesheetService.GetAllAsync(roleForFiltering);
+                var timesheets = await _timesheetService.GetAllAsync(currentUserRole ?? "", currentEmployeeId, isSystemAdmin);
                 return Ok(_mapper.Map<IEnumerable<TimesheetDto>>(timesheets));
             }
             catch (Exception ex)
@@ -247,6 +243,57 @@ namespace WebAPI.Controllers
             {
                 _logger.LogError(ex, "Error saving draft timesheet for employee: {EmployeeId}", dto.EmployeeId);
                 return StatusCode(500, new { Message = "An error occurred while saving the draft timesheet" });
+            }
+        }
+
+
+        // POST: api/timesheets/batch
+        [HttpPost("batch")]
+        public async Task<IActionResult> CreateBatch([FromBody] BatchTimesheetDto dto)
+        {
+            try
+            {
+                _logger.LogInformation("Creating batch timesheet for employee: {EmployeeId}, week: {WeekStart}", dto.EmployeeId, dto.WeekStartDate);
+                
+                var createdTimesheets = new List<Timesheet>();
+
+
+                foreach (var entry in dto.DailyEntries)
+                {
+                    if (entry.Hours <= 0) continue; // skip empty days
+
+                    var timesheet = new Timesheet
+                    {
+                        EmployeeId = dto.EmployeeId,
+                        ProjectId = dto.ProjectId,
+                        Date = entry.Date,
+                        HoursWorked = entry.Hours,
+                        SubmissionType = "Weekly",
+                        ApprovalStatus = "Pending",
+                        WeekStartDate = dto.WeekStartDate,
+                        WeekEndDate = dto.WeekStartDate.AddDays(6),
+                        Entries = new List<TimesheetEntry>
+                        {
+                            new TimesheetEntry
+                            {
+                                Date = entry.Date,
+                                Hours = entry.Hours,
+                                Description = entry.Description
+                            }
+                        }
+                    };
+
+                    await _timesheetService.AddAsync(timesheet);
+                    createdTimesheets.Add(timesheet);
+                }
+
+                _logger.LogInformation("Batch timesheet created successfully: {Count} entries", createdTimesheets.Count);
+                return Ok(new { Message = $"Timesheet submitted successfully with {createdTimesheets.Count} days", Timesheets = _mapper.Map<List<TimesheetDto>>(createdTimesheets) });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error creating batch timesheet for employee: {EmployeeId}", dto.EmployeeId);
+                return StatusCode(500, new { Message = "An error occurred while creating the batch timesheet" });
             }
         }
 
