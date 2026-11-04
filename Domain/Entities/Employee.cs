@@ -17,7 +17,9 @@ public class Employee
         public int? ProfileId { get; set; }
         public Profile? Profile { get; set; }
 
-        // Domain relationships
+        public string? ReportingManagerId { get; set; }
+        public Employee? ReportingManager { get; set; }
+        public ICollection<Employee> DirectReports { get; set; } = new List<Employee>();
         public ICollection<Allocation> Allocations { get; set; } = new List<Allocation>();
         public ICollection<Timesheet> Timesheets { get; set; } = new List<Timesheet>();
         public ICollection<BenchHour> BenchHours { get; set; } = new List<BenchHour>();

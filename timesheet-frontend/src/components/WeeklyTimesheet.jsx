@@ -229,22 +229,28 @@ export default function WeeklyTimesheet({ employeeId, onSubmitted }) {
   }, [allocations, selectedProjectId]);
 
   useEffect(() => {
-    if (!selectedProjectId || !existingTimesheets.length) return;
+    if (!selectedProjectId) {
+      setDailyEntries({});
+      return;
+    }
     const draftsForWeek = existingTimesheets.filter(ts =>
-      ts.approvalStatus === "Draft" &&
-      String(ts.projectId) === String(selectedProjectId) &&
-      formatDate(ts.weekStartDate) === weekStart
+      String(ts.approvalStatus).toLowerCase() === "draft" &&
+      String(ts.projectId) === String(selectedProjectId)
     );
 
     if (draftsForWeek.length > 0) {
       const loadedEntries = {};
       draftsForWeek.forEach(ts => {
         const tsDate = new Date(ts.date);
-        const dayIndex = weekDates.findIndex(d => formatDate(d) === formatDate(tsDate));
+        const dayIndex = weekDates.findIndex(d => 
+          d.getFullYear() === tsDate.getFullYear() &&
+          d.getMonth() === tsDate.getMonth() &&
+          d.getDate() === tsDate.getDate()
+        );
         if (dayIndex !== -1) {
           loadedEntries[dayIndex] = {
             hours: ts.hoursWorked,
-            description: ts.entries?.[0]?.description || ""
+            description: ts.entries?.[0]?.description || ts.description || ""
           };
         }
       });
@@ -494,7 +500,7 @@ export default function WeeklyTimesheet({ employeeId, onSubmitted }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {existingTimesheets.map((ts, index) => {
+                  {existingTimesheets.filter(ts => ts.approvalStatus !== "Draft").map((ts, index) => {
                     const proj = projects.find(p => p.projectId === ts.projectId);
                     return (
                       <tr key={ts.id || ts.timesheetId || index} style={{ ...globalStyles.tableRowEven }}>

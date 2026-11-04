@@ -299,6 +299,9 @@ namespace Infrastructure.Migrations
                     b.Property<int?>("ProfileId")
                         .HasColumnType("int");
 
+                    b.Property<string>("ReportingManagerId")
+                        .HasColumnType("nvarchar(450)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -313,6 +316,8 @@ namespace Infrastructure.Migrations
                         .HasFilter("[EmpCode] IS NOT NULL AND [EmpCode] != ''");
 
                     b.HasIndex("ProfileId");
+
+                    b.HasIndex("ReportingManagerId");
 
                     b.HasIndex("UserId");
 
@@ -993,11 +998,18 @@ namespace Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("ProfileId");
 
+                    b.HasOne("Domain.Entities.Employee", "ReportingManager")
+                        .WithMany("DirectReports")
+                        .HasForeignKey("ReportingManagerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Domain.Entities.ApplicationUser", "User")
                         .WithMany()
                         .HasForeignKey("UserId");
 
                     b.Navigation("Profile");
+
+                    b.Navigation("ReportingManager");
 
                     b.Navigation("User");
                 });
@@ -1128,8 +1140,7 @@ namespace Infrastructure.Migrations
 
                     b.HasOne("Domain.Entities.Employee", "ProjectHead")
                         .WithMany()
-                        .HasForeignKey("ProjectHeadId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .HasForeignKey("ProjectHeadId");
 
                     b.HasOne("Domain.Entities.Employee", "ProjectLead")
                         .WithMany()
@@ -1293,6 +1304,8 @@ namespace Infrastructure.Migrations
                     b.Navigation("Allocations");
 
                     b.Navigation("BenchHours");
+
+                    b.Navigation("DirectReports");
 
                     b.Navigation("LeaveRecords");
 

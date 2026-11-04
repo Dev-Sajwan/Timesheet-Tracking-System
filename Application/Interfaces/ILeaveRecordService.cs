@@ -10,6 +10,7 @@ public interface ILeaveRecordService
     Task<LeaveRecord> ApplyLeaveAsync(LeaveRecord leaveRecord);
     Task CancelLeaveAsync(int id, string employeeId);
     Task ProcessApprovalAsync(int id, string action, string approvalStage, string? rejectionReason);
+    Task InitializeEmployeeLeaveBalancesAsync(string employeeId, int year);
     Task<IEnumerable<LeaveBalance>> GetEmployeeBalancesAsync(string employeeId, int year);
     Task AdjustBalanceAsync(string employeeId, int leaveTypeId, int year, decimal adjustmentAmount, string adjustmentType);
     Task<IEnumerable<LeaveType>> GetLeaveTypesAsync();

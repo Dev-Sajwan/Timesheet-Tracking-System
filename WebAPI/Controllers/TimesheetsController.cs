@@ -253,42 +253,88 @@ namespace WebAPI.Controllers
         {
             try
             {
-                _logger.LogInformation("Creating batch timesheet for employee: {EmployeeId}, week: {WeekStart}", dto.EmployeeId, dto.WeekStartDate);
+                _logger.LogInformation("Creating/Submitting batch timesheet for employee: {EmployeeId}, week: {WeekStart}", dto.EmployeeId, dto.WeekStartDate);
                 
-                var createdTimesheets = new List<Timesheet>();
+                var createdOrUpdatedTimesheets = new List<Timesheet>();
 
+                var existingTs = await _timesheetService.GetByEmployeeAsync(dto.EmployeeId);
+                var existingDrafts = existingTs.Where(t => t.ApprovalStatus == "Draft" && t.ProjectId == dto.ProjectId && (formatDate(t.WeekStartDate) == formatDate(dto.WeekStartDate) || t.WeekStartDate.Date == dto.WeekStartDate.Date)).ToList();
 
                 foreach (var entry in dto.DailyEntries)
                 {
                     if (entry.Hours <= 0) continue; // skip empty days
 
-                    var timesheet = new Timesheet
-                    {
-                        EmployeeId = dto.EmployeeId,
-                        ProjectId = dto.ProjectId,
-                        Date = entry.Date,
-                        HoursWorked = entry.Hours,
-                        SubmissionType = "Weekly",
-                        ApprovalStatus = "Pending",
-                        WeekStartDate = dto.WeekStartDate,
-                        WeekEndDate = dto.WeekStartDate.AddDays(6),
-                        Entries = new List<TimesheetEntry>
-                        {
-                            new TimesheetEntry
-                            {
-                                Date = entry.Date,
-                                Hours = entry.Hours,
-                                Description = entry.Description
-                            }
-                        }
-                    };
+                    // Check if a draft already exists for this exact date and project
+                    var matchingDraft = existingDrafts.FirstOrDefault(d => formatDate(d.Date) == formatDate(entry.Date));
 
-                    await _timesheetService.AddAsync(timesheet);
-                    createdTimesheets.Add(timesheet);
+                    if (matchingDraft != null)
+                    {
+                        // Update existing draft record to Pending status and update hours/description
+                        matchingDraft.ApprovalStatus = "Pending";
+                        matchingDraft.HoursWorked = entry.Hours;
+                        if (matchingDraft.Entries != null && matchingDraft.Entries.Any())
+                        {
+                            var firstEntry = matchingDraft.Entries.First();
+                            firstEntry.Hours = entry.Hours;
+                            firstEntry.Description = entry.Description;
+                        }
+                        else
+                        {
+                            matchingDraft.Entries = new List<TimesheetEntry>
+                            {
+                                new TimesheetEntry
+                                {
+                                    Date = entry.Date,
+                                    Hours = entry.Hours,
+                                    Description = entry.Description
+                                }
+                            };
+                        }
+
+                        await _timesheetService.UpdateAsync(matchingDraft);
+                        createdOrUpdatedTimesheets.Add(matchingDraft);
+                    }
+                    else
+                    {
+                        // Create new record if no draft existed for that specific day
+                        var timesheet = new Timesheet
+                        {
+                            EmployeeId = dto.EmployeeId,
+                            ProjectId = dto.ProjectId,
+                            Date = entry.Date,
+                            HoursWorked = entry.Hours,
+                            SubmissionType = "Weekly",
+                            ApprovalStatus = "Pending",
+                            WeekStartDate = dto.WeekStartDate,
+                            WeekEndDate = dto.WeekStartDate.AddDays(6),
+                            Entries = new List<TimesheetEntry>
+                            {
+                                new TimesheetEntry
+                                {
+                                    Date = entry.Date,
+                                    Hours = entry.Hours,
+                                    Description = entry.Description
+                                }
+                            }
+                        };
+
+                        await _timesheetService.AddAsync(timesheet);
+                        createdOrUpdatedTimesheets.Add(timesheet);
+                    }
                 }
 
-                _logger.LogInformation("Batch timesheet created successfully: {Count} entries", createdTimesheets.Count);
-                return Ok(new { Message = $"Timesheet submitted successfully with {createdTimesheets.Count} days", Timesheets = _mapper.Map<List<TimesheetDto>>(createdTimesheets) });
+                // Clean up any remaining drafts for days in this week that were cleared out (hours set to 0)
+                var submittedDates = dto.DailyEntries.Where(e => e.Hours > 0).Select(e => formatDate(e.Date)).ToHashSet();
+                foreach (var draft in existingDrafts)
+                {
+                    if (!submittedDates.Contains(formatDate(draft.Date)))
+                    {
+                        await _timesheetService.DeleteAsync(draft.TimesheetId);
+                    }
+                }
+
+                _logger.LogInformation("Batch timesheet submitted successfully: {Count} entries", createdOrUpdatedTimesheets.Count);
+                return Ok(new { Message = $"Timesheet submitted successfully with {createdOrUpdatedTimesheets.Count} days", Timesheets = _mapper.Map<List<TimesheetDto>>(createdOrUpdatedTimesheets) });
             }
             catch (Exception ex)
             {
@@ -296,6 +342,8 @@ namespace WebAPI.Controllers
                 return StatusCode(500, new { Message = "An error occurred while creating the batch timesheet" });
             }
         }
+
+        private string formatDate(DateTime dt) => dt.ToString("yyyy-MM-dd");
 
         // Helper mapping methods
         private TimesheetDto MapToDto(Timesheet entity) =>

@@ -18,6 +18,8 @@
 
         public int? ProfileId { get; set; }
         public string? ProfileName { get; set; }
+        public string? ReportingManagerId { get; set; }
+        public string? ReportingManagerName { get; set; }
     }
 
     public class CreateUserRequestDto

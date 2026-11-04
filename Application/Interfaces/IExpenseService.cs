@@ -10,5 +10,6 @@ public interface IExpenseService
     Task<ExpenseClaim?> GetByIdAsync(int id);
     Task<ExpenseClaim> CreateAsync(ExpenseClaimDto dto);
     Task<ExpenseClaim> UpdateStatusAsync(int id, UpdateExpenseStatusDto dto, string approverId);
+    Task<ExpenseClaim> UpdateAsync(int id, ExpenseClaimDto dto);
     Task DeleteAsync(int id);
 }

@@ -3,6 +3,7 @@ using Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
+using WebAPI.Filters;
 
 namespace WebAPI.Controllers;
 
@@ -21,13 +22,21 @@ public class ExpensesController : ControllerBase
     }
 
     [HttpGet]
+    [PermissionAuthorize("/api/expenses", "GET")]
     public async Task<IActionResult> GetAll()
     {
         try
         {
-            var role = User.FindFirst(ClaimTypes.Role)?.Value ?? string.Empty;
-            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? string.Empty;
-            var claims = await _expenseService.GetAllAsync(role, userId);
+            var role = User.FindFirst("role")?.Value 
+                ?? User.FindFirst("http://schemas.microsoft.com/ws/2008/06/identity/claims/role")?.Value
+                ?? User.FindFirst(ClaimTypes.Role)?.Value ?? string.Empty;
+
+            var userId = User.FindFirst("uid")?.Value 
+                ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? string.Empty;
+
+            var employeeId = User.FindFirst("employeeId")?.Value ?? userId;
+
+            var claims = await _expenseService.GetAllAsync(role, employeeId);
             return Ok(claims);
         }
         catch (Exception ex)
@@ -38,6 +47,7 @@ public class ExpensesController : ControllerBase
     }
 
     [HttpGet("employee/{employeeId}")]
+    //[PermissionAuthorize("/api/expenses/employee/{employeeId}", "GET")]
     public async Task<IActionResult> GetByEmployee(string employeeId)
     {
         try
@@ -53,6 +63,7 @@ public class ExpensesController : ControllerBase
     }
 
     [HttpPost]
+    [PermissionAuthorize("/api/expenses", "POST")]
     public async Task<IActionResult> Create([FromBody] ExpenseClaimDto dto)
     {
         try
@@ -68,7 +79,33 @@ public class ExpensesController : ControllerBase
         }
     }
 
+    [HttpPut("{id}")]
+    [PermissionAuthorize("/api/expenses/{id}", "PUT")]
+    public async Task<IActionResult> Update(int id, [FromBody] ExpenseClaimDto dto)
+    {
+        try
+        {
+            if (!ModelState.IsValid) return BadRequest(ModelState);
+            var updated = await _expenseService.UpdateAsync(id, dto);
+            return Ok(updated);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error updating expense claim ID {Id}", id);
+            return StatusCode(500, new { message = ex.Message });
+        }
+    }
+
     [HttpPut("{id}/status")]
+    [PermissionAuthorize("/api/expenses/{id}/status", "PUT")]
     public async Task<IActionResult> UpdateStatus(int id, [FromBody] UpdateExpenseStatusDto dto)
     {
         try
@@ -89,6 +126,7 @@ public class ExpensesController : ControllerBase
     }
 
     [HttpDelete("{id}")]
+    [PermissionAuthorize("/api/expenses/{id}", "DELETE")]
     public async Task<IActionResult> Delete(int id)
     {
         try

@@ -151,6 +151,28 @@ public class LeaveRecordService : ILeaveRecordService
         await _leaveRepository.UpdateAsync(record);
     }
 
+    public async Task InitializeEmployeeLeaveBalancesAsync(string employeeId, int year)
+    {
+        var existingBalances = await _balanceRepository.GetByEmployeeIdAsync(employeeId, year);
+        if (!existingBalances.Any())
+        {
+            var leaveTypes = await _balanceRepository.GetAllLeaveTypesAsync();
+            foreach (var lt in leaveTypes)
+            {
+                var newBal = new LeaveBalance
+                {
+                    EmployeeId = employeeId,
+                    LeaveTypeId = lt.LeaveTypeId,
+                    Year = year,
+                    OpeningBalance = lt.DefaultQuota,
+                    CreditedBalance = 0,
+                    LeavesTaken = 0
+                };
+                await _balanceRepository.AddAsync(newBal);
+            }
+        }
+    }
+
     public async Task<IEnumerable<LeaveBalance>> GetEmployeeBalancesAsync(string employeeId, int year)
     {
         var balances = await _balanceRepository.GetByEmployeeIdAsync(employeeId, year);

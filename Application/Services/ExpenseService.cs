@@ -29,10 +29,29 @@ public class ExpenseService : IExpenseService
                 .ToListAsync();
         }
 
+        // Find employee record by UserId or Id
+        var employeeRecord = await _context.Employees
+            .Include(e => e.DirectReports)
+            .FirstOrDefaultAsync(e => e.Id == currentUserId || e.UserId == currentUserId);
+
+        if (employeeRecord != null)
+        {
+            var subordinateIds = employeeRecord.DirectReports != null ? employeeRecord.DirectReports.Select(d => d.Id).ToList() : new List<string>();
+            subordinateIds.Add(employeeRecord.Id); // Include own claims
+
+            return await _context.ExpenseClaims
+                .Include(e => e.Employee)
+                .Include(e => e.Project)
+                .Where(e => subordinateIds.Contains(e.EmployeeId))
+                .OrderByDescending(e => e.Date)
+                .ToListAsync();
+        }
+
+        // Fallback: return claims submitted by current user (matched by employeeId or userId)
         return await _context.ExpenseClaims
             .Include(e => e.Employee)
             .Include(e => e.Project)
-            .Where(e => e.EmployeeId == currentUserId)
+            .Where(e => e.EmployeeId == currentUserId || e.Employee.UserId == currentUserId)
             .OrderByDescending(e => e.Date)
             .ToListAsync();
     }
@@ -89,6 +108,34 @@ public class ExpenseService : IExpenseService
 
         await _context.SaveChangesAsync();
         _logger.LogInformation("Expense claim {Id} status updated to {Status} by {ApproverId}", id, dto.Status, approverId);
+        return claim;
+    }
+
+    public async Task<ExpenseClaim> UpdateAsync(int id, ExpenseClaimDto dto)
+    {
+        var claim = await _context.ExpenseClaims.FindAsync(id);
+        if (claim == null)
+        {
+            throw new KeyNotFoundException($"Expense claim with ID {id} not found.");
+        }
+
+        if (claim.Status != "Pending")
+        {
+            throw new InvalidOperationException("Expense claim can only be edited while pending approval.");
+        }
+
+        claim.ProjectId = dto.ProjectId;
+        claim.Category = dto.Category;
+        claim.Amount = dto.Amount;
+        claim.Date = dto.Date;
+        claim.Description = dto.Description;
+        if (!string.IsNullOrEmpty(dto.ReceiptUrl))
+        {
+            claim.ReceiptUrl = dto.ReceiptUrl;
+        }
+
+        await _context.SaveChangesAsync();
+        _logger.LogInformation("Expense claim {Id} updated", id);
         return claim;
     }
 

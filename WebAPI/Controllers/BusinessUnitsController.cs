@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using WebAPI.Filters;
 
 namespace WebAPI.Controllers
 {
@@ -23,6 +24,7 @@ namespace WebAPI.Controllers
         }
 
         [HttpGet]
+        [PermissionAuthorize("/api/businessunits", "GET")]
         public async Task<ActionResult<IEnumerable<BusinessUnit>>> GetAll()
         {
             try
@@ -40,6 +42,7 @@ namespace WebAPI.Controllers
         }
 
         [HttpGet("{id}")]
+        [PermissionAuthorize("/api/businessunits/{id}", "GET")]
         public async Task<ActionResult<BusinessUnit>> GetById(int id)
         {
             try
@@ -60,6 +63,7 @@ namespace WebAPI.Controllers
         }
 
         [HttpPost]
+        [PermissionAuthorize("/api/businessunits", "POST")]
         public async Task<ActionResult<BusinessUnit>> Create(BusinessUnit businessUnit)
         {
             try
@@ -85,6 +89,7 @@ namespace WebAPI.Controllers
         }
 
         [HttpPut("{id}")]
+        [PermissionAuthorize("/api/businessunits/{id}", "PUT")]
         public async Task<IActionResult> Update(int id, BusinessUnit businessUnit)
         {
             try

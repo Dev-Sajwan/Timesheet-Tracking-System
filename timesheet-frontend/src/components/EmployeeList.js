@@ -22,7 +22,7 @@ export default function EmployeeList() {
   const [editingEmployee, setEditingEmployee] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [showForm, setShowForm] = useState(false);
-  const [newEmployee, setNewEmployee] = useState({ name: "", email: "", department: "", status: "", empCode: "" });
+  const [newEmployee, setNewEmployee] = useState({ name: "", email: "", department: "", status: "", empCode: "", reportingManagerId: "" });
   const [assigningRole, setAssigningRole] = useState(null);
   const [selectedRole, setSelectedRole] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
@@ -90,10 +90,11 @@ export default function EmployeeList() {
         department: newEmployee.department || "",
         status: newEmployee.status || "Active",
         empCode: newEmployee.empCode || "",
+        reportingManagerId: newEmployee.reportingManagerId || null,
         profileId: null
       };
       await addEmployee(payload);
-      setNewEmployee({ name: "", email: "", department: "", status: "", empCode: "" });
+      setNewEmployee({ name: "", email: "", department: "", status: "", empCode: "", reportingManagerId: "" });
       setShowForm(false);
       loadEmployees();
     } catch (error) {
@@ -113,6 +114,7 @@ export default function EmployeeList() {
         department: editingEmployee.department || "",
         status: editingEmployee.status,
         empCode: editingEmployee.empCode || "",
+        reportingManagerId: editingEmployee.reportingManagerId || null,
         profileId: editingEmployee.profileId !== undefined ? editingEmployee.profileId : null
       };
       await updateEmployee(editingEmployee.id, updateData);
@@ -390,6 +392,15 @@ export default function EmployeeList() {
               <label style={labelStyle}>Department</label>
               <input placeholder="Department" value={newEmployee.department} onChange={(e) => setNewEmployee({ ...newEmployee, department: e.target.value })} style={inputStyle} />
             </div>
+            <div style={{ flex: 1, minWidth: "140px" }}>
+              <label style={labelStyle}>Reporting Manager</label>
+              <select value={newEmployee.reportingManagerId || ""} onChange={(e) => setNewEmployee({ ...newEmployee, reportingManagerId: e.target.value })} style={inputStyle}>
+                <option value="">-- None --</option>
+                {employees.map(emp => (
+                  <option key={emp.id} value={emp.id}>{emp.name} ({emp.empCode})</option>
+                ))}
+              </select>
+            </div>
             <div style={{ flex: 1, minWidth: "120px" }}>
               <label style={labelStyle}>Status</label>
               <select value={newEmployee.status} onChange={(e) => setNewEmployee({ ...newEmployee, status: e.target.value })} style={inputStyle}>
@@ -470,6 +481,7 @@ export default function EmployeeList() {
             <p><strong>Roles:</strong> {formatRoles(selectedEmployee.roles)}</p>
             <p><strong>Status:</strong> {selectedEmployee.status}</p>
             <p><strong>Department:</strong> {selectedEmployee.department || "N/A"}</p>
+            <p><strong>Reporting Manager:</strong> {selectedEmployee.reportingManagerName || "None"}</p>
             <p><strong>Profile:</strong> <span style={{ fontWeight: 500, color: designSystem.colors.primary }}>{selectedEmployee.profileName || "None"}</span></p>
           </div>
         )}
@@ -497,6 +509,13 @@ export default function EmployeeList() {
             <input placeholder="Email" value={editingEmployee.email} onChange={(e) => setEditingEmployee({ ...editingEmployee, email: e.target.value })} style={inputStyle} />
             <label style={labelStyle}>Department</label>
             <input placeholder="Department" value={editingEmployee.department || ""} onChange={(e) => setEditingEmployee({ ...editingEmployee, department: e.target.value })} style={inputStyle} />
+            <label style={labelStyle}>Reporting Manager</label>
+            <select value={editingEmployee.reportingManagerId || ""} onChange={(e) => setEditingEmployee({ ...editingEmployee, reportingManagerId: e.target.value })} style={inputStyle}>
+              <option value="">-- None --</option>
+              {employees.filter(emp => emp.id !== editingEmployee.id).map(emp => (
+                <option key={emp.id} value={emp.id}>{emp.name} ({emp.empCode})</option>
+              ))}
+            </select>
             <label style={labelStyle}>Status</label>
             <select value={editingEmployee.status || ""} onChange={(e) => setEditingEmployee({ ...editingEmployee, status: e.target.value })} style={inputStyle}>
               <option value="">Status</option>

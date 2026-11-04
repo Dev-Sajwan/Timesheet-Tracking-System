@@ -74,6 +74,12 @@ const Employee360View = ({ employeeId, onBack, onNavigateTab }) => {
     return p ? p.projectName : `Project #${projectId}`;
   };
 
+  const getProjectHeadName = (projectId) => {
+    const p = projects.find(proj => Number(proj.projectId) === Number(projectId));
+    // return p ? p.projectHeadName : `Profile #${p.projectHeadName}`;
+    return p?.projectHeadName || "Not Project Head Assigned";
+  };
+
 
   const handleViewAllFiltered = (tabKey) => {
     if (tabKey === "allocations") {
@@ -265,11 +271,40 @@ const Employee360View = ({ employeeId, onBack, onNavigateTab }) => {
         )}
 
         {activeSubTab === "hierarchy" && (
-          <div>
-            <p><strong>Reporting Manager:</strong> Line Manager / Department Head</p>
-            <p><strong>Project Heads:</strong> Assigned per active project allocation</p>
+          <div style={{
+              display: "grid",
+              gridTemplateColumns: "1fr 1fr",
+              gap: designSystem.spacing.md,
+              alignItems: "start"
+          }}>
+              {/* Reporting Manager */}
+              <div>
+                  <p>
+                      <strong>Reporting Manager:</strong>{" "}
+                      {employee.reportingManagerName || "None Assigned"}
+                  </p>
+              </div>
+
+              {/* Assigned Projects & Managers */}
+              <div>
+                  <p style={{ marginBottom: "8px" }}>
+                      <strong>Assigned Projects & Managers:</strong>
+                  </p>
+
+                  {allocations.length > 0 ? (
+                      <div style={{ paddingLeft: "5px" }}>
+                          {allocations.map((a, index) => (
+                              <div key={index} style={{ marginBottom: "6px" }}>
+                                  {getProjectName(a.projectId)} - {getProjectHeadName(a.projectId)}
+                              </div>
+                          ))}
+                      </div>
+                  ) : (
+                      <div>No active projects</div>
+                  )}
+              </div>
           </div>
-        )}
+      )}
       </div>
     </div>
   );

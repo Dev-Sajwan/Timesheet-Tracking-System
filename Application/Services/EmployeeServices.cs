@@ -42,7 +42,7 @@ namespace Application.Services
                 var user = await _userManager.FindByIdAsync(emp.UserId ?? "");
                 if (user != null)
                 {
-                    var roles = await _userManager.GetRolesAsync(user);
+                    var roles = await _userManager.GetRolesAsync(user); 
                     var userRole = roles.FirstOrDefault(r => r.StartsWith("L"));
                     if (userRole != null && allowedRoles.Contains(userRole))
                     {

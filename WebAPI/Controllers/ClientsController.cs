@@ -5,6 +5,7 @@ using Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
+using WebAPI.Filters;
 
 namespace WebAPI.Controllers
 {
@@ -26,6 +27,7 @@ namespace WebAPI.Controllers
 
         // GET: api/clients/{id}
         [HttpGet("{id}")]
+        [PermissionAuthorize("/api/clients/{id}", "GET")]
         public async Task<ActionResult<ClientDto>> GetById(int id)
         {
             try
@@ -50,6 +52,7 @@ namespace WebAPI.Controllers
 
         // GET: api/clients
         [HttpGet]
+        [PermissionAuthorize("/api/clients", "GET")]
         public async Task<ActionResult<IEnumerable<ClientDto>>> GetAll()
         {
             try
@@ -67,6 +70,7 @@ namespace WebAPI.Controllers
 
         // POST: api/clients
         [HttpPost]
+        [PermissionAuthorize("/api/clients", "POST")]
         public async Task<IActionResult> Add([FromBody] ClientDto dto)
         {
             try
@@ -89,6 +93,7 @@ namespace WebAPI.Controllers
 
         // DELETE: api/clients/{id}
         [HttpDelete("{id}")]
+        [PermissionAuthorize("/api/clients/{id}", "DELETE")]
         public async Task<IActionResult> Delete(int id)
         {
             try

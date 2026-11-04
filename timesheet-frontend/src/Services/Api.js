@@ -104,6 +104,7 @@ export const processLeaveApproval = (data) => api.post('/leaverecords/approve', 
 export const getExpenses = () => api.get('/expenses');
 export const getExpensesByEmployee = (employeeId) => api.get(`/expenses/employee/${employeeId}`);
 export const createExpense = (data) => api.post('/expenses', data);
+export const updateExpense = (id, data) => api.put(`/expenses/${id}`, data);
 export const updateExpenseStatus = (id, data) => api.put(`/expenses/${id}/status`, data);
 export const deleteExpense = (id) => api.delete(`/expenses/${id}`);
 

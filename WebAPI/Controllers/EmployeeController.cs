@@ -23,10 +23,13 @@ namespace WebAPI.Controllers
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly ILogger<EmployeesController> _logger;
 
+        private readonly ILeaveRecordService _leaveRecordService;
+
         public EmployeesController(
             IEmployeeService employeeService,
             IProjectService projectService,
             IAllocationService allocationService,
+            ILeaveRecordService leaveRecordService,
             IMapper mapper,
             UserManager<ApplicationUser> userManager,
             ILogger<EmployeesController> logger)
@@ -34,6 +37,7 @@ namespace WebAPI.Controllers
             _employeeService = employeeService;
             _allocationService = allocationService;
             _projectService = projectService;
+            _leaveRecordService = leaveRecordService;
             _mapper = mapper;
             _userManager = userManager;
             _logger = logger;
@@ -139,7 +143,7 @@ namespace WebAPI.Controllers
                 var empEntity = new Employee
                 {
                     Id = Guid.NewGuid().ToString(),
-                    EmpCode = string.IsNullOrWhiteSpace(employeeDto.EmpCode) ? "EMP-" + new Random().Next(1000, 9999) : employeeDto.EmpCode.Trim(),
+                    EmpCode = string.IsNullOrWhiteSpace(employeeDto.EmpCode.ToUpper()) ? "EMP-" + new Random().Next(1000, 9999) : employeeDto.EmpCode.Trim().ToUpper(),
                     Name = employeeDto.Name,
                     Email = employeeDto.Email,
                     Department = employeeDto.Department ?? "",
@@ -222,16 +226,27 @@ namespace WebAPI.Controllers
                 var employee = new Employee
                 {
                     Id = Guid.NewGuid().ToString(),
-                    EmpCode = string.IsNullOrWhiteSpace(dto.EmpCode) ? "EMP-" + new Random().Next(1000, 9999) : dto.EmpCode.Trim(),
+                    EmpCode = string.IsNullOrWhiteSpace(dto.EmpCode.ToUpper()) ? "EMP-" + new Random().Next(1000, 9999) : dto.EmpCode.Trim().ToUpper(),
                     Name = dto.Name,
                     Email = dto.Email,
                     Department = dto.Department,
                     Status = dto.Status,
                     UserId = user.Id,
-                    ProfileId = dto.ProfileId
+                    ProfileId = dto.ProfileId,
+                    ReportingManagerId = string.IsNullOrEmpty(dto.ReportingManagerId) ? null : dto.ReportingManagerId
                 };
 
                 await _employeeService.AddAsync(employee);
+
+                // Auto-initialize default leave balances for current year
+                try
+                {
+                    await _leaveRecordService.InitializeEmployeeLeaveBalancesAsync(employee.Id, DateTime.UtcNow.Year);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Failed to initialize default leave balances for new employee {EmployeeId}", employee.Id);
+                }
 
                 if (dto.ProfileId.HasValue)
                 {
@@ -284,6 +299,7 @@ namespace WebAPI.Controllers
                 existingEmployee.Status = dto.Status;
                 existingEmployee.Department = dto.Department;
                 existingEmployee.ProfileId = dto.ProfileId;
+                existingEmployee.ReportingManagerId = string.IsNullOrEmpty(dto.ReportingManagerId) ? null : dto.ReportingManagerId;
 
                 await _employeeService.UpdateAsync(existingEmployee);
 

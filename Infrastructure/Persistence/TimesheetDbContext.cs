@@ -46,10 +46,10 @@ namespace Infrastructure.Persistence
                 .IsUnique();
             builder.Entity<ExpenseClaim>().Property(e => e.Amount).HasColumnType("decimal(18,2)");
 
-            builder.Entity<Project>()
-                .HasOne(p => p.ProjectHead)
-                .WithMany()
-                .HasForeignKey(p => p.ProjectHeadId)
+            builder.Entity<Employee>()
+                .HasOne(e => e.ReportingManager)
+                .WithMany(e => e.DirectReports)
+                .HasForeignKey(e => e.ReportingManagerId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             builder.Entity<Project>()

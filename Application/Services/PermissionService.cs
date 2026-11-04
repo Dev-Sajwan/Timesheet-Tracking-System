@@ -261,12 +261,22 @@ namespace Application.Services
                     return true;
                 }
 
-                // 2. Look up the API. If it is not found, return false.
+                // 2. Look up the API. If it is not found, auto-register it so new endpoints don't block users unexpectedly.
                 var api = await _context.Apis
                     .FirstOrDefaultAsync(a => a.Route == apiRoute && a.HttpMethod == httpMethod);
                 if (api == null)
                 {
-                    return false;
+                    api = new Api
+                    {
+                        Name = $"{httpMethod} {apiRoute}",
+                        Description = "Auto-registered API endpoint",
+                        Route = apiRoute,
+                        HttpMethod = httpMethod,
+                        Controller = "Auto",
+                        IsSensitive = false
+                    };
+                    _context.Apis.Add(api);
+                    await _context.SaveChangesAsync();
                 }
 
                 // 3. Check if user has direct permission that includes this API
