@@ -43,15 +43,21 @@ export default function AllocationList() {
   // Search & Filter
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedEmployeeFilter, setSelectedEmployeeFilter] = useState("");
+  const [returnTo360Id, setReturnTo360Id] = useState("");
   const [formError, setFormError] = useState("");
   const [loading, setLoading] = useState(true);
 
   // Check if initial employee filter was passed via localStorage / sessionStorage
   useEffect(() => {
     const filterEmp = localStorage.getItem("allocationEmployeeFilter");
+    const returnEmp = localStorage.getItem("returnTo360Id");
     if (filterEmp) {
       setSelectedEmployeeFilter(filterEmp);
       localStorage.removeItem("allocationEmployeeFilter");
+    }
+    if (returnEmp) {
+      setReturnTo360Id(returnEmp);
+      localStorage.removeItem("returnTo360Id");
     }
   }, []);
 
@@ -266,15 +272,28 @@ export default function AllocationList() {
           marginBottom: designSystem.spacing.md
         }}
       >
-        <h2
-          style={{
-            margin: 0,
-            color: designSystem.colors.text,
-            ...designSystem.typography.h1
-          }}
-        >
-          Project Allocations
-        </h2>
+        <div style={{ display: "flex", alignItems: "center", gap: designSystem.spacing.md }}>
+            {returnTo360Id && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  const event = new CustomEvent("navigate-dashboard-tab", { detail: { tab: "employees", view360Id: returnTo360Id } });
+                  window.dispatchEvent(event);
+                }}
+              >
+                ← Back to Employee Details
+              </Button>
+            )}
+          <h2
+            style={{
+              margin: 0,
+              color: designSystem.colors.text,
+              ...designSystem.typography.h1
+            }}
+          >
+            Project Allocations
+          </h2>
+        </div>
         <Button
           variant="primary"
           onClick={() => setShowAllocationModal(true)}
@@ -285,7 +304,7 @@ export default function AllocationList() {
 
       {selectedEmployeeFilter && (
         <div style={{ background: designSystem.colors.surfaceHover, padding: designSystem.spacing.sm, borderRadius: designSystem.radius.sm, marginBottom: designSystem.spacing.md, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <span>Showing allocations filtered for employee: <strong>{getEmployee(selectedEmployeeFilter)?.name || selectedEmployeeFilter}</strong></span>
+          <span>Showing allocations filtered for employee: <strong>{getEmployee(selectedEmployeeFilter)?.name || "Loading..."}</strong></span>
           <Button variant="secondary" size="small" onClick={() => setSelectedEmployeeFilter("")}>Clear Filter (View All)</Button>
         </div>
       )}

@@ -41,6 +41,17 @@ export default function EmployeeList() {
 
   const employeesPerPage = 8;
 
+  // Check if viewing 360 was requested from navigation event
+  useEffect(() => {
+    const handleView360Event = (event) => {
+      if (event.detail?.view360Id) {
+        setViewing360Id(event.detail.view360Id);
+      }
+    };
+    window.addEventListener("open-employee-360", handleView360Event);
+    return () => window.removeEventListener("open-employee-360", handleView360Event);
+  }, []);
+
   useEffect(() => {
     checkAdminRole();
     loadEmployees();
@@ -445,8 +456,8 @@ export default function EmployeeList() {
                 <td style={{ ...globalStyles.tableCell }}>{formatRoles(emp.roles)}</td>
                 <td style={{ ...globalStyles.tableCell }}>{emp.status}</td>
                 <td style={{ ...globalStyles.tableCell }}>
-                  <Button variant="secondary" size="small" onClick={() => setViewing360Id(emp.id)} style={{ marginRight: designSystem.spacing.xs, background: designSystem.colors.primary, color: "white" }}>360°</Button>
-                  <Button variant="secondary" size="small" onClick={() => setSelectedEmployee(emp)} style={{ marginRight: designSystem.spacing.xs }}>View</Button>
+                  <Button variant="secondary" size="small" onClick={() => setViewing360Id(emp.id)} style={{ marginRight: designSystem.spacing.xs}}>View</Button>
+                  {/* <Button variant="secondary" size="small" onClick={() => setSelectedEmployee(emp)} style={{ marginRight: designSystem.spacing.xs }}>View</Button> */}
                   <Button variant="secondary" size="small" onClick={() => setEditingEmployee(emp)} style={{ marginRight: designSystem.spacing.xs }}>Edit</Button>
                   {isAdmin && (
                     <>

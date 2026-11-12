@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { getEmployeeById, getAllocationsByEmployee, getLeaveRecords, getTimesheetsByEmployee, getExpensesByEmployee, getProjects, getProfiles } from "../Services/Api";
+import { getEmployeeById, getAllocationsByEmployee, getLeaveRecords, getTimesheetsByEmployee, getExpensesByEmployee, getProjects, getProfiles, getClients } from "../Services/Api";
 import { designSystem, globalStyles } from "../styles/designSystem";
 import Button from "./Button";
 
@@ -18,6 +18,7 @@ const Employee360View = ({ employeeId, onBack, onNavigateTab }) => {
   const [expenses, setExpenses] = useState([]);
   const [projects, setProjects] = useState([]);
   const [profiles, setProfiles] = useState([]);
+  const [clients, setClients] = useState([]);
 
   useEffect(() => {
   const fetch360Data = async () => {
@@ -27,6 +28,7 @@ const Employee360View = ({ employeeId, onBack, onNavigateTab }) => {
 
       const profRes = await getProfiles();
       const profileList = profRes.data || [];
+
 
       // Match Employee ProfileId with Profile Id
       const assignedProfile = profileList.find(
@@ -59,6 +61,9 @@ const Employee360View = ({ employeeId, onBack, onNavigateTab }) => {
       const projRes = await getProjects();
       setProjects(projRes.data || []);
 
+      const clientRes = await getClients();
+      setClients(clientRes.data || []);
+
     } catch (e) {
       console.error("Error fetching Employee 360 data:", e);
     }
@@ -74,6 +79,22 @@ const Employee360View = ({ employeeId, onBack, onNavigateTab }) => {
     return p ? p.projectName : `Project #${projectId}`;
   };
 
+
+ const getClientName = (projectId) => {
+  const project = projects.find(
+    p => String(p.projectId) === String(projectId)
+  );
+
+  if (!project) return "Unknown Project";
+
+  const client = clients.find(
+    c => String(c.clientId) === String(project.clientId)
+  );
+
+  return client?.clientName || "Unknown Client";
+};
+
+  
   const getProjectHeadName = (projectId) => {
     const p = projects.find(proj => Number(proj.projectId) === Number(projectId));
     // return p ? p.projectHeadName : `Profile #${p.projectHeadName}`;
@@ -84,14 +105,19 @@ const Employee360View = ({ employeeId, onBack, onNavigateTab }) => {
   const handleViewAllFiltered = (tabKey) => {
     if (tabKey === "allocations") {
       localStorage.setItem("allocationEmployeeFilter", employeeId);
+      localStorage.setItem("returnTo360Id", employeeId);
       onNavigateTab("allocations");
     } else if (tabKey === "leave") {
       localStorage.setItem("leaveEmployeeFilter", employeeId);
+      localStorage.setItem("returnTo360Id", employeeId);
       onNavigateTab("leaves");
     } else if (tabKey === "timesheets") {
-      onNavigateTab("timesheets"); // Timesheets view is already personalized to logged-in user or manager view, but can be viewed directly
+      localStorage.setItem("timesheetEmployeeFilter", employeeId);
+      localStorage.setItem("returnTo360Id", employeeId);
+      onNavigateTab("approval");
     } else if (tabKey === "expenses") {
       localStorage.setItem("expenseEmployeeFilter", employeeId);
+      localStorage.setItem("returnTo360Id", employeeId);
       onNavigateTab("expenses");
     }
   };
@@ -135,6 +161,7 @@ const Employee360View = ({ employeeId, onBack, onNavigateTab }) => {
             <p><strong>Roles:</strong> {employee.roles?.join(", ") || "Not Assigned"}</p>
             <p><strong>Status:</strong> {employee.status}</p>
             <p><strong>Profile:</strong> {employee?.profileName || "Not Assigned"}</p>
+            {/* <p><strong>Reporting Manager:</strong> {employee?.reportingManagerName || "Not Assigned"}</p> */}
           </div>
         )}
 
@@ -147,6 +174,9 @@ const Employee360View = ({ employeeId, onBack, onNavigateTab }) => {
                     <th style={globalStyles.tableheadercell}>Project Name</th>
                     <th style={globalStyles.tableheadercell}>Allocation %</th>
                     <th style={globalStyles.tableheadercell}>Start Date</th>
+                    <th style={globalStyles.tableheadercell}>End Date</th>
+                    <th style={globalStyles.tableheadercell}>Project Head</th>
+                    <th style={globalStyles.tableheadercell}>Client</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -155,6 +185,9 @@ const Employee360View = ({ employeeId, onBack, onNavigateTab }) => {
                       <td style={globalStyles.tableCell}>{getProjectName(a.projectId)}</td>
                       <td style={globalStyles.tableCell}>{a.allocationPercent || a.allocationPercentage}%</td>
                       <td style={globalStyles.tableCell}>{formatDate(a.startDate)}</td>
+                      <td style={globalStyles.tableCell}>{formatDate(a.endDate || "Not Specified")}</td>
+                      <td style={globalStyles.tableCell}>{getProjectHeadName(a.projectId)}</td>
+                      <td style={globalStyles.tableCell}>{getClientName(a.projectId)}</td>
                     </tr>
                   ))}
                   {allocations.length === 0 && <tr><td colSpan="3" style={globalStyles.tableCell}>No project allocations.</td></tr>}

@@ -30,12 +30,18 @@ const ExpenseManagement = () => {
   const [approverComments, setApproverComments] = useState("");
 
   const [selectedEmployeeFilter, setSelectedEmployeeFilter] = useState("");
+  const [returnTo360Id, setReturnTo360Id] = useState("");
 
   useEffect(() => {
     const filterEmp = localStorage.getItem("expenseEmployeeFilter");
+    const returnEmp = localStorage.getItem("returnTo360Id");
     if (filterEmp) {
       setSelectedEmployeeFilter(filterEmp);
       localStorage.removeItem("expenseEmployeeFilter");
+    }
+    if (returnEmp) {
+      setReturnTo360Id(returnEmp);
+      localStorage.removeItem("returnTo360Id");
     }
   }, []);
 
@@ -84,11 +90,24 @@ const ExpenseManagement = () => {
         const res = await getEmployees();
         setEmployees(res.data || []);
       } catch (e) {
-        console.error(e);
+        console.error("Error fetching employees:", e);
+      } finally {
+        setEmployeesLoading(false);
       }
     };
+
     fetchEmployees();
   }, []);
+
+  const getEmployeeName = (id) => {
+  const employee = employees.find(
+    emp => String(emp.id) === String(id)
+  );
+
+  return employee?.name || employee?.fullName || null;
+};
+
+const [employeesLoading, setEmployeesLoading] = useState(true);
 
   const userRole = (localStorage.getItem("role") || "").toLowerCase();
   const profileName = (localStorage.getItem("profileName") || "").toLowerCase();
@@ -180,13 +199,27 @@ const ExpenseManagement = () => {
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: designSystem.spacing.lg }}>
-        <h2 style={{ ...designSystem.typography.h2, margin: 0 }}>Expense Management</h2>
+        <div style={{ display: "flex", alignItems: "center", gap: designSystem.spacing.md }}>
+          {returnTo360Id && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                const event = new CustomEvent("navigate-dashboard-tab", { detail: { tab: "employees", view360Id: returnTo360Id } });
+                window.dispatchEvent(event);
+              }}
+            >
+              ← Back to Employee Details
+            </Button>
+          )}
+          <h2 style={{ ...designSystem.typography.h2, margin: 0 }}>Expense Management</h2>
+        </div>
         <Button variant="primary" onClick={openCreateModal}>Submit Expense Claim</Button>
       </div>
 
       {selectedEmployeeFilter && (
         <div style={{ background: designSystem.colors.surfaceHover, padding: designSystem.spacing.sm, borderRadius: designSystem.radius.sm, marginBottom: designSystem.spacing.md, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <span>Showing expense claims filtered for employee ID: <strong>{selectedEmployeeFilter}</strong></span>
+          <span>Showing expense claims filtered for employee Name: {" "} <strong>{employeesLoading? "Loading"
+          :getEmployeeName(selectedEmployeeFilter) || "Employee not found"}</strong></span>
           <Button variant="secondary" size="small" onClick={() => setSelectedEmployeeFilter("")}>Clear Filter (View All)</Button>
         </div>
       )}

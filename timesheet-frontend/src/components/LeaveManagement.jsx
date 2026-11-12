@@ -30,13 +30,19 @@ const LeaveManagement = () => {
 
   // Employee filter state for manager/admin view
   const [selectedEmployeeFilter, setSelectedEmployeeFilter] = useState("");
+  const [returnTo360Id, setReturnTo360Id] = useState("");
 
   // Check if initial employee filter was passed via localStorage
   useEffect(() => {
     const filterEmp = localStorage.getItem("leaveEmployeeFilter");
+    const returnEmp = localStorage.getItem("returnTo360Id");
     if (filterEmp) {
       setSelectedEmployeeFilter(filterEmp);
       localStorage.removeItem("leaveEmployeeFilter");
+    }
+    if (returnEmp) {
+      setReturnTo360Id(returnEmp);
+      localStorage.removeItem("returnTo360Id");
     }
   }, []);
 
@@ -247,15 +253,30 @@ const LeaveManagement = () => {
   const selectedEmployeeName = useMemo(() => {
     if (!selectedEmployeeFilter) return "";
     const emp = employees.find(e => String(e.id) === String(selectedEmployeeFilter));
-    return emp ? emp.name : selectedEmployeeFilter;
+    return emp ? emp.name : "Loading...";
   }, [employees, selectedEmployeeFilter]);
+
+
 
   return (
     <div style={{ padding: designSystem.spacing.lg, background: designSystem.colors.background, minHeight: "100vh" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: designSystem.spacing.md }}>
-        <h2 style={{ ...designSystem.typography.heading, color: designSystem.colors.textPrimary, margin: 0 }}>
-          Leave Management Module
-        </h2>
+        <div style={{ display: "flex", alignItems: "center", gap: designSystem.spacing.md }}>
+          {returnTo360Id && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                const event = new CustomEvent("navigate-dashboard-tab", { detail: { tab: "employees", view360Id: returnTo360Id } });
+                window.dispatchEvent(event);
+              }}
+            >
+              ← Back to Employee Details
+            </Button>
+          )}
+          <h2 style={{ ...designSystem.typography.heading, color: designSystem.colors.textPrimary, margin: 0 }}>
+            Leave Management Module
+          </h2>
+        </div>
         <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
           <label style={{ fontWeight: "bold" }}>Year:</label>
           <select

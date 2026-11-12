@@ -29,7 +29,14 @@ const UnifiedDashboard = () => {
   const [isAdmin, setIsAdmin] = useState(false);
   const [globalError, setGlobalError] = useState("");
 
+  const [returnTo360Id, setReturnTo360Id] = useState(null);
+
   useEffect(() => {
+    const returnEmp = localStorage.getItem("returnTo360Id");
+    if (returnEmp) {
+      setReturnTo360Id(returnEmp);
+    }
+
     const perms = JSON.parse(localStorage.getItem("permissions") || "[]");
     setPermissions(perms);
     
@@ -53,8 +60,10 @@ const UnifiedDashboard = () => {
       }
     }
     
-    // Set default active tab
-    setActiveTab("timesheets");
+    // Set default active tab only if not navigating back from 360
+    if (!localStorage.getItem("returnTo360Id")) {
+      setActiveTab("timesheets");
+    }
 
     // Global error event listener for API failures / permission denial
     const handleApiError = (event) => {
@@ -65,6 +74,12 @@ const UnifiedDashboard = () => {
     const handleNavigateTab = (event) => {
       if (event.detail?.tab) {
         setActiveTab(event.detail.tab);
+        if (event.detail?.tab === "employees" && event.detail?.view360Id) {
+          const targetId = event.detail.view360Id;
+          setTimeout(() => {
+            window.dispatchEvent(new CustomEvent("open-employee-360", { detail: { view360Id: targetId } }));
+          }, 100);
+        }
       }
     };
     window.addEventListener("navigate-dashboard-tab", handleNavigateTab);
@@ -160,8 +175,8 @@ const UnifiedDashboard = () => {
 
         {/* Main Content */}
         <div style={{ flex: 1, padding: "30px", background: designSystem.colors.background, overflowY: "auto" }}>
-          {activeTab === "timesheets" && timesheetMode === "weekly" && <WeeklyTimesheet employeeId={localStorage.getItem("employeeId")} />}
-          {activeTab === "timesheets" && timesheetMode === "daily" && <TimesheetForm employeeId={localStorage.getItem("employeeId")} />}
+          {activeTab === "timesheets" && timesheetMode === "weekly" && <WeeklyTimesheet employeeId={returnTo360Id || localStorage.getItem("employeeId")} returnTo360Id={returnTo360Id} />}
+          {activeTab === "timesheets" && timesheetMode === "daily" && <TimesheetForm employeeId={returnTo360Id || localStorage.getItem("employeeId")} returnTo360Id={returnTo360Id} />}
           {activeTab === "approval" && <TimesheetApproval userRole={userRole} />}
           {activeTab === "employees" && <EmployeeList />}
           {activeTab === "projects" && <ProjectList />}

@@ -30,7 +30,7 @@ const getWeekRange = (date) => {
   return start;
 };
 
-export default function WeeklyTimesheet({ employeeId, onSubmitted }) {
+export default function WeeklyTimesheet({ employeeId, onSubmitted, returnTo360Id }) {
   const [allocations, setAllocations] = useState([]);
   const [projects, setProjects] = useState([]);
   const [existingTimesheets, setExistingTimesheets] = useState([]);
@@ -41,6 +41,25 @@ export default function WeeklyTimesheet({ employeeId, onSubmitted }) {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [showTimesheetList, setShowTimesheetList] = useState(true);
+  const [currentPage, setCurrentPage] = useState(1);
+  const timesheetsPerPage = 8;
+
+  const submittedTimesheets = useMemo(() => {
+    return existingTimesheets.filter(ts => ts.approvalStatus !== "Draft");
+  }, [existingTimesheets]);
+
+  const totalPages = Math.ceil(submittedTimesheets.length / timesheetsPerPage) || 1;
+
+  const currentTimesheets = useMemo(() => {
+    const startIndex = (currentPage - 1) * timesheetsPerPage;
+    return submittedTimesheets.slice(startIndex, startIndex + timesheetsPerPage);
+  }, [submittedTimesheets, currentPage, timesheetsPerPage]);
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
 
   const loadAllocations = useCallback(async () => {
     if (!employeeId) return;
@@ -263,15 +282,17 @@ export default function WeeklyTimesheet({ employeeId, onSubmitted }) {
   return (
     <div>
       <div style={{ padding: designSystem.spacing.lg, maxWidth: "900px", margin: "0 auto", fontFamily: "Roboto, Arial, sans-serif" }}>
-        
-
-        
-
-        {showTimesheetList && existingTimesheets.length === 0 && (
-          <div style={{ ...globalStyles.card, marginBottom: designSystem.spacing.lg, textAlign: "center", padding: designSystem.spacing.xl }}>
-            <p style={{ color: designSystem.colors.textSecondary, ...designSystem.typography.body }}>
-              No timesheets submitted yet. Fill in the form below to submit your first weekly timesheet.
-            </p>
+        {returnTo360Id && (
+          <div style={{ marginBottom: designSystem.spacing.md }}>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                const event = new CustomEvent("navigate-dashboard-tab", { detail: { tab: "employees", view360Id: returnTo360Id } });
+                window.dispatchEvent(event);
+              }}
+            >
+              ← Back to Employee Details
+            </Button>
           </div>
         )}
       </div>
@@ -484,51 +505,71 @@ export default function WeeklyTimesheet({ employeeId, onSubmitted }) {
           </Button>
         </div>
 
-        {showTimesheetList && existingTimesheets.length > 0 && (
+        {showTimesheetList && (
           <div style={{ ...globalStyles.card, marginBottom: designSystem.spacing.lg }}>
             <h3 style={{ margin: `0 0 ${designSystem.spacing.md} 0`, ...designSystem.typography.h3 }}>Submitted Timesheets</h3>
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ ...globalStyles.table, width: "100%" }}>
-                <thead>
-                  <tr style={{ ...globalStyles.tableHeader }}>
-                    <th style={globalStyles.tableheadercell}>Project</th>
-                    <th style={globalStyles.tableheadercell}>Week Start</th>
-                    <th style={globalStyles.tableheadercell}>Total Hours</th>
-                    <th style={globalStyles.tableheadercell}>Submitted Date</th>
-                    <th style={globalStyles.tableheadercell}>Description</th>
-                    <th style={globalStyles.tableheadercell}>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {existingTimesheets.filter(ts => ts.approvalStatus !== "Draft").map((ts, index) => {
-                    const proj = projects.find(p => p.projectId === ts.projectId);
-                    return (
-                      <tr key={ts.id || ts.timesheetId || index} style={{ ...globalStyles.tableRowEven }}>
-                        <td style={{ ...globalStyles.tableCell }}>{proj?.projectName || `Project ${ts.projectId}`}</td>
-                        <td style={{ ...globalStyles.tableCell }}>{ts.weekStartDate ? new Date(ts.weekStartDate).toLocaleDateString("en-GB") : "—"}</td>
-                        <td style={{ ...globalStyles.tableCell }}>{(ts.entries || []).reduce((sum, e) => sum + (e.hours || 0), 0).toFixed(1)} hrs</td>
-                        <td style={{ ...globalStyles.tableCell }}>{ts.date ? new Date(ts.date).toLocaleDateString() : "—"}</td>
-                        <td style={{ ...globalStyles.tableCell }}>{ts.entries?.[0]?.description || "No description provided"}</td>
-                        <td style={{ ...globalStyles.tableCell }}>
-                          <span style={{ 
-                            padding: "2px 8px", 
-                            borderRadius: "12px", 
-                            fontSize: "12px",
-                            background: ts.approvalStatus === "Approved" ? "#E8F5E9" : 
-                                       ts.approvalStatus === "Rejected" ? "#FFEBEE" : "#FFF3E0",
-                            color: ts.approvalStatus === "Approved" ? "#2E7D32" : 
-                                   ts.approvalStatus === "Rejected" ? "#C62828" : "#E65100"
-                          }}>
-                            {ts.approvalStatus || "Pending"}
-                          </span>
-                        </td>
-                        
+            {submittedTimesheets.length === 0 ? (
+              <p style={{ textAlign: "center", padding: designSystem.spacing.lg, color: designSystem.colors.textSecondary, ...designSystem.typography.body }}>
+                No timesheets submitted yet. Fill in the form above to submit your first weekly timesheet.
+              </p>
+            ) : (
+              <>
+                <div style={{ overflowX: "auto" }}>
+                  <table style={{ ...globalStyles.table, width: "100%" }}>
+                    <thead>
+                      <tr style={{ ...globalStyles.tableHeader }}>
+                        <th style={globalStyles.tableheadercell}>Project</th>
+                        <th style={globalStyles.tableheadercell}>Week Start</th>
+                        <th style={globalStyles.tableheadercell}>Total Hours</th>
+                        <th style={globalStyles.tableheadercell}>Submitted Date</th>
+                        <th style={globalStyles.tableheadercell}>Description</th>
+                        <th style={globalStyles.tableheadercell}>Status</th>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                    </thead>
+                    <tbody>
+                      {currentTimesheets.map((ts, index) => {
+                        const proj = projects.find(p => p.projectId === ts.projectId);
+                        return (
+                          <tr key={ts.id || ts.timesheetId || index} style={{ ...globalStyles.tableRowEven }}>
+                            <td style={{ ...globalStyles.tableCell }}>{proj?.projectName || `Project ${ts.projectId}`}</td>
+                            <td style={{ ...globalStyles.tableCell }}>{ts.weekStartDate ? new Date(ts.weekStartDate).toLocaleDateString("en-GB") : "—"}</td>
+                            <td style={{ ...globalStyles.tableCell }}>{(ts.entries || []).reduce((sum, e) => sum + (e.hours || 0), 0).toFixed(1)} hrs</td>
+                            <td style={{ ...globalStyles.tableCell }}>{ts.date ? new Date(ts.date).toLocaleDateString() : "—"}</td>
+                            <td style={{ ...globalStyles.tableCell }}>{ts.entries?.[0]?.description || "No description provided"}</td>
+                            <td style={{ ...globalStyles.tableCell }}>
+                              <span style={{ 
+                                padding: "2px 8px", 
+                                borderRadius: "12px", 
+                                fontSize: "12px",
+                                background: ts.approvalStatus === "Approved" ? "#E8F5E9" : 
+                                           ts.approvalStatus === "Rejected" ? "#FFEBEE" : "#FFF3E0",
+                                color: ts.approvalStatus === "Approved" ? "#2E7D32" : 
+                                       ts.approvalStatus === "Rejected" ? "#C62828" : "#E65100"
+                              }}>
+                                {ts.approvalStatus || "Pending"}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div style={{ marginTop: designSystem.spacing.md, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: designSystem.spacing.sm }}>
+                  <span style={{ color: designSystem.colors.textSecondary, ...designSystem.typography.body }}>
+                    Showing {submittedTimesheets.length === 0 ? 0 : (currentPage - 1) * timesheetsPerPage + 1} to {Math.min(currentPage * timesheetsPerPage, submittedTimesheets.length)} of {submittedTimesheets.length} timesheets
+                  </span>
+                  {totalPages > 1 && (
+                    <div style={{ display: "flex", gap: designSystem.spacing.sm, alignItems: "center" }}>
+                      <Button variant="secondary" size="small" disabled={currentPage === 1} onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}>Prev</Button>
+                      <span style={{ ...designSystem.typography.body }}>Page {currentPage} of {totalPages}</span>
+                      <Button variant="secondary" size="small" disabled={currentPage >= totalPages} onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}>Next</Button>
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
           </div>
         )}
       </div>

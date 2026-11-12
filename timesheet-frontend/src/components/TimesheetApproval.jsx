@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { getAllTimesheets, approveTimesheet, rejectTimesheet } from "../Services/Api";
+import { getAllTimesheets, approveTimesheet, rejectTimesheet, getEmployees } from "../Services/Api";
 import { designSystem, globalStyles } from "../styles/designSystem";
 import Button from "./Button";
 import { jwtDecode } from "jwt-decode";
@@ -14,6 +14,37 @@ export default function TimesheetApproval({ userRole }) {
   const [dateFilter, setDateFilter] = useState("");
   const [viewModalOpen, setViewModalOpen] = useState(false);
   const [selectedTimesheet, setSelectedTimesheet] = useState(null);
+  const [returnTo360Id, setReturnTo360Id] = useState("");
+  const [employeeFilterId, setEmployeeFilterId] = useState("");
+  const [employees, setEmployees] = useState([]);
+
+  useEffect(() => {
+    const filterEmp = localStorage.getItem("timesheetEmployeeFilter");
+    const returnEmp = localStorage.getItem("returnTo360Id");
+
+    if (filterEmp) {
+      setEmployeeFilterId(filterEmp);
+      localStorage.removeItem("timesheetEmployeeFilter");
+    }
+
+    if (returnEmp) {
+      setReturnTo360Id(returnEmp);
+      localStorage.removeItem("returnTo360Id");
+    }
+  }, []);
+
+  useEffect(() => {
+    const fetchEmployees = async () => {
+      try {
+        const res = await getEmployees();
+        setEmployees(res.data || []);
+      } catch (error) {
+        console.error("Error fetching employees:", error);
+      }
+    };
+
+    fetchEmployees();
+  }, []);
 
   // Current logged in user info
   const [currentUserId, setCurrentUserId] = useState("");
@@ -56,6 +87,8 @@ export default function TimesheetApproval({ userRole }) {
   useEffect(() => {
     loadTimesheets();
   }, [loadTimesheets]);
+
+  
 
   // Check if current user can approve/reject a specific timesheet
   const canManageTimesheet = (ts) => {
@@ -147,32 +180,47 @@ export default function TimesheetApproval({ userRole }) {
   };
 
   const filteredTimesheets = timesheets.filter(ts => {
-    // Status filter
-    if (filterStatus !== "All" && ts.approvalStatus !== filterStatus) {
+  // Employee 360 filter using Employee ID
+  if (
+    employeeFilterId &&
+    String(ts.employeeId) !== String(employeeFilterId)
+  ) {
+    return false;
+  }
+
+  // Status filter
+  if (filterStatus !== "All" && ts.approvalStatus !== filterStatus) {
+    return false;
+  }
+
+  // Search employee name or project name
+  if (searchTerm.trim()) {
+    const term = searchTerm.toLowerCase();
+
+    const empName = (
+      ts.employee?.name ||
+      employees.find(emp => String(emp.id) === String(ts.employeeId))?.name ||
+      ""
+    ).toLowerCase();
+
+    const projName = (ts.project?.projectName || "").toLowerCase();
+
+    if (!empName.includes(term) && !projName.includes(term)) {
       return false;
     }
+  }
 
-    // Search term (employee name or project name)
-    if (searchTerm.trim()) {
-      const term = searchTerm.toLowerCase();
-      const empName = (ts.employee?.name || `Employee ${ts.employeeId}`).toLowerCase();
-      const projName = (ts.project?.projectName || `Project ${ts.projectId}`).toLowerCase();
-      if (!empName.includes(term) && !projName.includes(term)) {
-        return false;
-      }
-    }
+  // Date filter
+  if (dateFilter) {
+    if (!ts.weekStartDate) return false;
 
-    // Date filter (Week column)
-    if (dateFilter) {
-      if (!ts.weekStartDate) return false;
-      const tsDateStr = new Date(ts.weekStartDate).toLocaleDateString("en-CA");
-      if (tsDateStr !== dateFilter) {
-        return false;
-      }
-    }
+    const tsDateStr = new Date(ts.weekStartDate).toLocaleDateString("en-CA");
 
-    return true;
-  });
+    if (tsDateStr !== dateFilter) return false;
+  }
+
+  return true;
+});
 
   const getTotalHours = (entries) => {
     return (entries || []).reduce((sum, e) => sum + (e.hours || 0), 0).toFixed(1);
@@ -187,6 +235,19 @@ export default function TimesheetApproval({ userRole }) {
 
   return (
     <div style={{ padding: designSystem.spacing.lg, maxWidth: "1400px", margin: "0 auto", fontFamily: "Roboto, Arial, sans-serif" }}>
+      {returnTo360Id && (
+        <div style={{ marginBottom: designSystem.spacing.md }}>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              const event = new CustomEvent("navigate-dashboard-tab", { detail: { tab: "employees", view360Id: returnTo360Id } });
+              window.dispatchEvent(event);
+            }}
+          >
+            ← Back to Employee Details
+          </Button>
+        </div>
+      )}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: designSystem.spacing.md, flexWrap: "wrap", gap: designSystem.spacing.md }}>
         <h2 style={{ margin: 0, ...designSystem.typography.h2 }}>Timesheet Approval</h2>
         
@@ -195,8 +256,15 @@ export default function TimesheetApproval({ userRole }) {
           <input
             type="text"
             placeholder="Search employee or project..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            value={
+              employeeFilterId
+                ? employees.find(emp => String(emp.id) === String(employeeFilterId))?.name || "Loading employee..."
+                : searchTerm
+            }
+            onChange={(e) => {
+              setEmployeeFilterId("");
+              setSearchTerm(e.target.value);
+            }}
             style={{ ...globalStyles.input, width: "220px", padding: "6px 12px" }}
           />
           <input

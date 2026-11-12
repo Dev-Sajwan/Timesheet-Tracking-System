@@ -1,6 +1,7 @@
 ﻿using Application.Interfaces;
 using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Kiota.Abstractions;
 
 namespace Infrastructure.Persistence
 {

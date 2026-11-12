@@ -1,18 +1,19 @@
 // src/components/Timesheets.js
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState, useMemo } from "react";
 import {
   getEmployees,
   getProjects,
   getAllocations,
   getAllTimesheets,
+  getTimesheetsByEmployee,
   submitTimesheet,
   approveTimesheet
 } from "../Services/Api";
 import { designSystem, globalStyles } from "../styles/designSystem";
 import Button from "./Button";
 
-export default function Timesheets({ employeeId, onSubmitted }) {
+export default function Timesheets({ employeeId, onSubmitted, returnTo360Id }) {
   // ============================================================
   // DATE
   // ============================================================
@@ -42,6 +43,10 @@ export default function Timesheets({ employeeId, onSubmitted }) {
 
   const [showTimesheetModal, setShowTimesheetModal] = useState(false);
   const [timesheetError, setTimesheetError] = useState("");
+  const [showTimesheetList, setShowTimesheetList] = useState(true);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [adminPage, setAdminPage] = useState(1);
+  const timesheetsPerPage = 8;
 
   // ============================================================
   // TIMESHEET FORM
@@ -64,17 +69,6 @@ export default function Timesheets({ employeeId, onSubmitted }) {
   const [searchType, setSearchType] = useState("all");
   const [searchText, setSearchText] = useState("");
   const [filterDate, setFilterDate] = useState("");
-
-  // ============================================================
-  // INITIAL LOAD
-  // ============================================================
-
-  useEffect(() => {
-    loadEmployees();
-    loadProjects();
-    loadAllocations();
-    loadTimesheets();
-  }, []);
 
   // ============================================================
   // LOAD DATA
@@ -107,11 +101,16 @@ export default function Timesheets({ employeeId, onSubmitted }) {
     }
   };
 
-  const loadTimesheets = async () => {
+  const loadTimesheets = useCallback(async () => {
     try {
-      const res = await getAllTimesheets();
+      let res;
+      if (employeeId) {
+        res = await getTimesheetsByEmployee(employeeId);
+      } else {
+        res = await getAllTimesheets();
+      }
 
-      setTimesheets(res.data);
+      setTimesheets(res.data || []);
       setTimesheetError("");
     } catch (error) {
       const validationErrors = error.response?.data?.errors;
@@ -122,7 +121,18 @@ export default function Timesheets({ employeeId, onSubmitted }) {
 
       setTimesheetError(validationMessage);
     }
-  };
+  }, [employeeId]);
+
+  // ============================================================
+  // INITIAL LOAD
+  // ============================================================
+
+  useEffect(() => {
+    loadEmployees();
+    loadProjects();
+    loadAllocations();
+    loadTimesheets();
+  }, [loadTimesheets]);
 
   // ============================================================
   // EMPLOYEE CHANGE
@@ -462,6 +472,42 @@ export default function Timesheets({ employeeId, onSubmitted }) {
   };
 
   // ============================================================
+  // PAGINATION - EMPLOYEE DAILY SUBMISSIONS
+  // ============================================================
+
+  const submittedTimesheets = useMemo(() => {
+    return timesheets.filter((ts) => ts.approvalStatus !== "Draft");
+  }, [timesheets]);
+
+  const totalPages = Math.ceil(submittedTimesheets.length / timesheetsPerPage) || 1;
+  const currentTimesheets = useMemo(() => {
+    const startIndex = (currentPage - 1) * timesheetsPerPage;
+    return submittedTimesheets.slice(startIndex, startIndex + timesheetsPerPage);
+  }, [submittedTimesheets, currentPage, timesheetsPerPage]);
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
+  // ============================================================
+  // PAGINATION - ADMIN FILTERED TIMESHEETS
+  // ============================================================
+
+  const totalAdminPages = Math.ceil(filteredTimesheets.length / timesheetsPerPage) || 1;
+  const currentAdminTimesheets = useMemo(() => {
+    const startIndex = (adminPage - 1) * timesheetsPerPage;
+    return filteredTimesheets.slice(startIndex, startIndex + timesheetsPerPage);
+  }, [filteredTimesheets, adminPage, timesheetsPerPage]);
+
+  useEffect(() => {
+    if (adminPage > totalAdminPages) {
+      setAdminPage(totalAdminPages);
+    }
+  }, [adminPage, totalAdminPages]);
+
+  // ============================================================
   // STYLES
   // ============================================================
 
@@ -495,6 +541,23 @@ export default function Timesheets({ employeeId, onSubmitted }) {
       }}
     >
       {/* ======================================================
+          BACK BUTTON TO EMPLOYEE 360 (IF APPLICABLE)
+      ====================================================== */}
+      {returnTo360Id && (
+        <div style={{ marginBottom: designSystem.spacing.md }}>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              const event = new CustomEvent("navigate-dashboard-tab", { detail: { tab: "employees", view360Id: returnTo360Id } });
+              window.dispatchEvent(event);
+            }}
+          >
+            ← Back to Employee Details
+          </Button>
+        </div>
+      )}
+
+      {/* ======================================================
           PAGE HEADER
       ====================================================== */}
 
@@ -513,11 +576,11 @@ export default function Timesheets({ employeeId, onSubmitted }) {
             color: designSystem.colors.text
           }}
         >
-          Timesheets
+          Daily Timesheet
         </h2>
 
         <Button variant="primary" onClick={handleOpenTimesheetModal}>
-          Sumit Daily Timesheet
+          Submit Daily Timesheet
         </Button>
       </div>
 
@@ -536,6 +599,90 @@ export default function Timesheets({ employeeId, onSubmitted }) {
         >
           {timesheetError}
         </div>
+      )}
+
+      {/* ======================================================
+          EMPLOYEE DAILY TIMESHEET SECTION (MATCHING WEEKLY VIEW)
+      ====================================================== */}
+      {employeeId && (
+        <>
+          <div><hr style={{ backgroundColor: 'black', height: '5px', margin: '20px 0' }} /></div>
+
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: designSystem.spacing.lg }}>
+            <h2 style={{ margin: `0 0 ${designSystem.spacing.md} 0`, ...designSystem.typography.h2 }}>Daily Timesheet</h2>
+            <Button variant="secondary" onClick={() => setShowTimesheetList(!showTimesheetList)}>
+              {showTimesheetList ? "Hide" : "Show"} Timesheet List
+            </Button>
+          </div>
+
+          {showTimesheetList && (
+            <div style={{ ...globalStyles.card, marginBottom: designSystem.spacing.lg }}>
+              <h3 style={{ margin: `0 0 ${designSystem.spacing.md} 0`, ...designSystem.typography.h3 }}>Submitted Timesheets</h3>
+              {submittedTimesheets.length === 0 ? (
+                <p style={{ textAlign: "center", padding: designSystem.spacing.lg, color: designSystem.colors.textSecondary, ...designSystem.typography.body }}>
+                  No timesheets submitted yet. Click "Submit Daily Timesheet" above to submit your first daily timesheet.
+                </p>
+              ) : (
+                <>
+                  <div style={{ overflowX: "auto" }}>
+                    <table style={{ ...globalStyles.table, width: "100%" }}>
+                      <thead>
+                        <tr style={{ ...globalStyles.tableHeader }}>
+                          <th style={globalStyles.tableheadercell}>Project</th>
+                          <th style={globalStyles.tableheadercell}>Date</th>
+                          <th style={globalStyles.tableheadercell}>Hours</th>
+                          <th style={globalStyles.tableheadercell}>Submitted Date</th>
+                          <th style={globalStyles.tableheadercell}>Description</th>
+                          <th style={globalStyles.tableheadercell}>Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {currentTimesheets.map((ts, index) => {
+                          const proj = projects.find(p => Number(p.projectId) === Number(ts.projectId));
+                          return (
+                            <tr key={ts.id || ts.timesheetId || index} style={{ ...globalStyles.tableRowEven }}>
+                              <td style={{ ...globalStyles.tableCell }}>{proj?.projectName || (ts.project ? ts.project.projectName : `Project ${ts.projectId}`)}</td>
+                              <td style={{ ...globalStyles.tableCell }}>{ts.date ? new Date(ts.date).toLocaleDateString("en-GB") : "—"}</td>
+                              <td style={{ ...globalStyles.tableCell }}>{(ts.hoursWorked !== undefined && ts.hoursWorked !== null ? ts.hoursWorked : (ts.entries || []).reduce((sum, e) => sum + (e.hours || 0), 0)).toFixed(1)} hrs</td>
+                              <td style={{ ...globalStyles.tableCell }}>{ts.date ? new Date(ts.date).toLocaleDateString("en-GB") : "—"}</td>
+                              <td style={{ ...globalStyles.tableCell }}>{ts.entries?.[0]?.description || ts.description || "No description provided"}</td>
+                              <td style={{ ...globalStyles.tableCell }}>
+                                <span style={{ 
+                                  padding: "2px 8px", 
+                                  borderRadius: "12px", 
+                                  fontSize: "12px",
+                                  background: ts.approvalStatus === "Approved" ? "#E8F5E9" : 
+                                             ts.approvalStatus === "Rejected" ? "#FFEBEE" : "#FFF3E0",
+                                  color: ts.approvalStatus === "Approved" ? "#2E7D32" : 
+                                         ts.approvalStatus === "Rejected" ? "#C62828" : "#E65100"
+                                }}>
+                                  {ts.approvalStatus || "Pending"}
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div style={{ marginTop: designSystem.spacing.md, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: designSystem.spacing.sm }}>
+                    <span style={{ color: designSystem.colors.textSecondary, ...designSystem.typography.body }}>
+                      Showing {submittedTimesheets.length === 0 ? 0 : (currentPage - 1) * timesheetsPerPage + 1} to {Math.min(currentPage * timesheetsPerPage, submittedTimesheets.length)} of {submittedTimesheets.length} timesheets
+                    </span>
+                    {totalPages > 1 && (
+                      <div style={{ display: "flex", gap: designSystem.spacing.sm, alignItems: "center" }}>
+                        <Button variant="secondary" size="small" disabled={currentPage === 1} onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}>Prev</Button>
+                        <span style={{ ...designSystem.typography.body }}>Page {currentPage} of {totalPages}</span>
+                        <Button variant="secondary" size="small" disabled={currentPage >= totalPages} onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}>Next</Button>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </>
       )}
 
       {/* ======================================================
@@ -792,7 +939,7 @@ export default function Timesheets({ employeeId, onSubmitted }) {
                 </thead>
 
                 <tbody>
-                  {filteredTimesheets.map(
+                  {currentAdminTimesheets.map(
                     (entry) => {
                       const employee =
                         getEmployee(
@@ -959,6 +1106,19 @@ export default function Timesheets({ employeeId, onSubmitted }) {
                 </tbody>
               </table>
             </div>
+
+            {totalAdminPages > 1 && (
+              <div style={{ marginTop: designSystem.spacing.md, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: designSystem.spacing.sm, padding: designSystem.spacing.md }}>
+                <span style={{ color: designSystem.colors.textSecondary, ...designSystem.typography.body }}>
+                  Showing {filteredTimesheets.length === 0 ? 0 : (adminPage - 1) * timesheetsPerPage + 1} to {Math.min(adminPage * timesheetsPerPage, filteredTimesheets.length)} of {filteredTimesheets.length} timesheets
+                </span>
+                <div style={{ display: "flex", gap: designSystem.spacing.sm, alignItems: "center" }}>
+                  <Button variant="secondary" size="small" disabled={adminPage === 1} onClick={() => setAdminPage(prev => Math.max(prev - 1, 1))}>Prev</Button>
+                  <span style={{ ...designSystem.typography.body }}>Page {adminPage} of {totalAdminPages}</span>
+                  <Button variant="secondary" size="small" disabled={adminPage >= totalAdminPages} onClick={() => setAdminPage(prev => Math.min(prev + 1, totalAdminPages))}>Next</Button>
+                </div>
+              </div>
+            )}
 
             {filteredTimesheets.length === 0 && (
               <p

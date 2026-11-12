@@ -58,7 +58,8 @@ export default function HolidayList() {
     try {
       const res = await getHolidays();
       const currentYear = new Date().getFullYear();
-      const filteredHolidays = res.data.filter(h => new Date(h.date).getFullYear() >= currentYear);
+      const filteredHolidays = res.data.filter(h => new Date(h.date).getFullYear() >= currentYear)
+      .sort((a, b) => new Date(a.date) - new Date(b.date));
       setHolidays(filteredHolidays);
     } catch (e) {
       setError("Failed to load holidays");
