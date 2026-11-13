@@ -1054,9 +1054,14 @@ export default function Timesheets({ employeeId, onSubmitted, returnTo360Id }) {
                                         "Approve timesheet?"
                                       )
                                     ) {
+                                      const fullName = localStorage.getItem("fullName") || "Manager";
                                       await approveTimesheet(
                                         entry.actualId,
-                                        "Approved"
+                                        {
+                                          approvalStatus: "Approved",
+                                          approverName: fullName,
+                                          comments: ""
+                                        }
                                       );
 
                                       await loadTimesheets();
@@ -1075,9 +1080,14 @@ export default function Timesheets({ employeeId, onSubmitted, returnTo360Id }) {
                                         "Reject timesheet?"
                                       )
                                     ) {
+                                      const fullName = localStorage.getItem("fullName") || "Manager";
                                       await approveTimesheet(
                                         entry.actualId,
-                                        "Rejected"
+                                        {
+                                          approvalStatus: "Rejected",
+                                          approverName: fullName,
+                                          comments: ""
+                                        }
                                       );
 
                                       await loadTimesheets();

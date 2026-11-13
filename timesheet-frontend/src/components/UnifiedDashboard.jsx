@@ -15,6 +15,7 @@ import useInactivityTimeout from "../hooks/useInactivityTimeout";
 import { useNavigate } from "react-router-dom";
 import { designSystem } from "../styles/designSystem";
 import { jwtDecode } from "jwt-decode";
+import staticLogo from "../assets/logo.png";
 
 const UnifiedDashboard = () => {
   useInactivityTimeout(30);
@@ -30,6 +31,23 @@ const UnifiedDashboard = () => {
   const [globalError, setGlobalError] = useState("");
 
   const [returnTo360Id, setReturnTo360Id] = useState(null);
+  const [companyLogo, setCompanyLogo] = useState(() => localStorage.getItem("companyLogo") || staticLogo);
+
+  const handleLogoUpload = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      alert("Logo image size should not exceed 2MB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const base64Img = reader.result;
+      setCompanyLogo(base64Img);
+      localStorage.setItem("companyLogo", base64Img);
+    };
+    reader.readAsDataURL(file);
+  };
 
   useEffect(() => {
     const returnEmp = localStorage.getItem("returnTo360Id");
@@ -112,8 +130,50 @@ const UnifiedDashboard = () => {
       <ErrorModal message={globalError} onClose={() => setGlobalError("")} />
 
       {/* Header */}
-      <div style={{ display: "flex", justifyContent: "space-between", background: designSystem.colors.primary, color: "white", padding: "10px 20px" }}>
-        <h2>Dashboard</h2>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: designSystem.colors.primary, color: "white", padding: "10px 20px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "15px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", position: "relative" }}>
+            {companyLogo ? (
+              <img 
+                src={companyLogo} 
+                alt="Company Logo" 
+                style={{ 
+                  height: "40px", 
+                  maxWidth: "150px", 
+                  objectFit: "contain", 
+                  borderRadius: "8px",
+                  effect: "drop-shadow(0 0 5px rgba(0,0,0,0.3))",
+                  cursor: isAdmin ? "pointer" : "default" 
+                }} 
+                title={isAdmin ? "Click to change company logo" : "Company Logo"}
+                onClick={() => {
+                  if (isAdmin) {
+                    document.getElementById("logo-upload-input").click();
+                  }
+                }}
+              />
+            ) : (
+              isAdmin ? (
+                <div 
+                  style={{ height: "36px", width: "100px", border: "1px dashed rgba(255,255,255,0.6)", borderRadius: "4px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "11px", cursor: "pointer", backgroundColor: "rgba(255,255,255,0.1)" }}
+                  title="Upload Logo"
+                  onClick={() => document.getElementById("logo-upload-input").click()}
+                >
+                  + Upload Logo
+                </div>
+              ) : (
+                <div style={{ fontSize: "16px", fontWeight: "bold", letterSpacing: "0.5px" }}>Timesheet System</div>
+              )
+            )}
+            <input 
+              id="logo-upload-input" 
+              type="file" 
+              accept="image/*" 
+              style={{ display: "none" }} 
+              onChange={handleLogoUpload} 
+            />
+          </div>
+        </div>
         <div style={{ display: "flex", alignItems: "center", gap: "20px" }}>
            <span>{fullName}</span>
            <button onClick={handleLogout} style={{ padding: "5px 15px", background: designSystem.colors.error, color: "white", border: "none", borderRadius: "5px", cursor: "pointer" }}>Logout</button>

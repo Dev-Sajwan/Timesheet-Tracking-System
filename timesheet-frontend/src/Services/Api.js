@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_BASE_URL = 'http://localhost:5162/api';
+const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || 'http://localhost:5162/api';
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -43,7 +43,12 @@ export const updateEmployee = (id, data) => api.put(`/employee/${id}`, data);
 export const createEmployee = (data) => api.post('/employee', data);
 export const addEmployee = (data) => api.post('/employee', data);
 export const deleteEmployee = (id) => api.delete(`/employee/${id}`);
-export const resetEmployeePassword = (id, data) => api.post(`/employee/${id}/reset-password`, data);
+export const resetEmployeePassword = (id, data) => {
+  const payload = typeof data === 'string' 
+    ? { newPassword: data } 
+    : (data?.newPassword ? data : { newPassword: data?.password || '' });
+  return api.post(`/employee/${id}/reset-password`, payload);
+};
 export const getRoles = () => api.get('/admin/roles');
 export const getEmployeeRoles = (id) => api.get(`/employee/${id}/roles`);
 export const assignEmployeeRole = (id, data) => api.put(`/employee/${id}/roles`, data);
@@ -77,7 +82,31 @@ export const getAllTimesheets = () => api.get('/timesheets');
 export const getTimesheetsByEmployee = (employeeId) => api.get(`/timesheets/employee/${employeeId}`);
 export const submitTimesheet = (data) => api.post('/timesheets', data);
 export const saveTimesheetDraft = (data) => api.post('/timesheets/draft', data);
-export const approveTimesheet = (id, data) => api.put(`/timesheets/approve/${id}`, data);
+export const approveTimesheet = (id, statusOrData, approverName, comments) => {
+  let payload = { approvalStatus: "Approved", approverName: localStorage.getItem('fullName') || 'Manager', comments: "" };
+  if (typeof statusOrData === 'object' && statusOrData !== null) {
+    payload = {
+      ...payload,
+      ...statusOrData
+    };
+  } else if (typeof statusOrData === 'string') {
+    if (statusOrData.toLowerCase() === 'approved' || statusOrData.toLowerCase() === 'rejected') {
+      payload = {
+        approvalStatus: statusOrData,
+        approverName: approverName || localStorage.getItem('fullName') || 'Manager',
+        comments: comments || ''
+      };
+    } else {
+      // If statusOrData was passed as a name (e.g. approveTimesheet(id, fullName, comments))
+      payload = {
+        approvalStatus: "Approved",
+        approverName: statusOrData,
+        comments: approverName || comments || ''
+      };
+    }
+  }
+  return api.put(`/timesheets/approve/${id}`, payload);
+};
 export const rejectTimesheet = (id, approverName, comments) => api.put(`/timesheets/approve/${id}`, { approvalStatus: "Rejected", approverName, comments });
 export const submitBatchTimesheet = (data) => api.post('/timesheets/batch', data);
 export const deleteTimesheet = (id) => api.delete(`/timesheets/${id}`);

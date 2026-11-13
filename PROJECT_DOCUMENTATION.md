@@ -22,6 +22,7 @@ The goal of this project is to provide a robust system for tracking employee tim
 2. **Expense Management & Reporting Manager Routing**: Employees submit expense claims with categories, document file uploads (image/PDF), and descriptions. Claims route directly to the employee's assigned **Reporting Manager** and **L1** role users for review, approval, or rejection. Employees can edit or delete their pending expense claims before approval. Once approved, editing/deletion is locked.
 3. **Employee 360-Degree View**: A Salesforce-style comprehensive view showing profile, allocations with project names, leave balances/history, timesheets, and expenses, complete with direct filtered navigation links.
 4. **Granular Permissions & Profiles**: Role-based access control and dynamic API permission sets configurable via the Permission Manager module. All controllers (`ClientsController`, `BusinessUnitsController`, `ExpensesController`, `TimesheetsController`, etc.) are secured using the `[PermissionAuthorize]` filter attribute verifying user access against stored permissions and permission sets.
+5. **Timesheet Views & Pagination**: Both the Weekly View (`WeeklyTimesheet.jsx`) and Daily Entry (`TimesheetForm.js`) subtabs include a dedicated Submitted Timesheets section with collapsible view toggles and table pagination.
 
 ## 5. API Endpoints
 All protected endpoints expect a `Bearer <JWT-Token>` inside the `Authorization` Header.

@@ -41,6 +41,17 @@ namespace Infrastructure.Persistence
                 .IsUnique()
                 .HasFilter("[EmpCode] IS NOT NULL AND [EmpCode] != ''");
 
+            // Adding performance indexes on foreign keys and frequently filtered columns
+            builder.Entity<Timesheet>().HasIndex(t => t.EmployeeId);
+            builder.Entity<Timesheet>().HasIndex(t => t.ApprovalStatus);
+            builder.Entity<Timesheet>().HasIndex(t => t.WeekStartDate);
+            builder.Entity<Allocation>().HasIndex(a => a.EmployeeId);
+            builder.Entity<Allocation>().HasIndex(a => a.ProjectId);
+            builder.Entity<LeaveRecord>().HasIndex(l => l.EmployeeId);
+            builder.Entity<LeaveRecord>().HasIndex(l => l.Status);
+            builder.Entity<ExpenseClaim>().HasIndex(e => e.EmployeeId);
+            builder.Entity<ExpenseClaim>().HasIndex(e => e.Status);
+
             builder.Entity<Project>()
                 .HasIndex(p => new { p.ClientId, p.ProjectName })
                 .IsUnique();

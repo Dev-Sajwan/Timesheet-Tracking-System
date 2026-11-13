@@ -1,8 +1,10 @@
 using Application.Interfaces;
 using Application.Mappings;
 using Application.Services;
+using Application.Validators;
 using Domain.Entities;
 using Infrastructure.Persistence;
+using FluentValidation;
 
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -89,6 +91,7 @@ builder.Services.AddControllers(options =>
 {
     options.JsonSerializerOptions.ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
 });
+builder.Services.AddValidatorsFromAssemblyContaining<TimesheetDtoValidator>();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {

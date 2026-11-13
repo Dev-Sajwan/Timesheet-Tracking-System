@@ -400,11 +400,13 @@ namespace WebAPI.Controllers
                     return BadRequest(new { Message = "Invalid request." });
                 }
 
-                var result = await _userManager.ResetPasswordAsync(user, request.Token, request.NewPassword);
+                var cleanToken = (request.Token ?? "").Replace(" ", "+");
+                var result = await _userManager.ResetPasswordAsync(user, cleanToken, request.NewPassword);
                 if (!result.Succeeded)
                 {
                     _logger.LogWarning("Password reset failed for user: {UserId}, Errors: {Errors}", user.Id, string.Join(", ", result.Errors.Select(e => e.Description)));
-                    return BadRequest(new { Message = "Password reset failed", Errors = result.Errors });
+                    var errorDesc = string.Join("; ", result.Errors.Select(e => e.Description));
+                    return BadRequest(new { Message = $"Password reset failed: {errorDesc}", Errors = result.Errors });
                 }
 
                 _logger.LogInformation("Password reset successfully for user: {UserId}", user.Id);

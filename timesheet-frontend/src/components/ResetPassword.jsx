@@ -3,15 +3,23 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { resetPassword } from "../Services/Api";
 
 const ResetPassword = () => {
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [email, setEmail] = useState("");
-  const [token, setToken] = useState("");
   const navigate = useNavigate();
   const location = useLocation();
+  const searchParams = new URLSearchParams(location.search);
+  const initialToken = searchParams.get("token") || "";
+  const initialEmail = searchParams.get("email") || "";
+
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [error, setError] = useState(
+    !initialToken || !initialEmail
+      ? "Invalid or missing reset token. Please request a new password reset link."
+      : ""
+  );
+  const [success, setSuccess] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [email, setEmail] = useState(initialEmail);
+  const [token, setToken] = useState(initialToken);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -23,6 +31,8 @@ const ResetPassword = () => {
     
     if (!urlToken || !urlEmail) {
       setError("Invalid or missing reset token. Please request a new password reset link.");
+    } else {
+      setError("");
     }
   }, [location.search]);
 

@@ -20,59 +20,77 @@ const Employee360View = ({ employeeId, onBack, onNavigateTab }) => {
   const [profiles, setProfiles] = useState([]);
   const [clients, setClients] = useState([]);
 
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState("");
+
   useEffect(() => {
-  const fetch360Data = async () => {
-    try {
-      const empRes = await getEmployeeById(employeeId);
-      const employeeData = empRes.data;
+    const fetch360Data = async () => {
+      setLoading(true);
+      setErrorMsg("");
+      try {
+        const empRes = await getEmployeeById(employeeId);
+        const employeeData = empRes.data;
 
-      const profRes = await getProfiles();
-      const profileList = profRes.data || [];
+        const profRes = await getProfiles();
+        const profileList = profRes.data || [];
 
+        const assignedProfile = profileList.find(
+          p => String(p.profileId) === String(employeeData.profileId)
+        );
 
-      // Match Employee ProfileId with Profile Id
-      const assignedProfile = profileList.find(
-        p => String(p.profileId) === String(employeeData.profileId)
-      );
+        setEmployee({
+          ...employeeData,
+          profileName: assignedProfile?.name || "Not Assigned"
+        });
 
-      setEmployee({
-        ...employeeData,
-        profileName: assignedProfile?.name || "Not Assigned"
-      });
+        setProfiles(profileList);
 
-      setProfiles(profileList);
+        const allocRes = await getAllocationsByEmployee(employeeId);
+        setAllocations(allocRes.data || []);
 
-      const allocRes = await getAllocationsByEmployee(employeeId);
-      setAllocations(allocRes.data || []);
+        const leaveRes = await getLeaveRecords();
+        setLeaves(
+          (leaveRes.data || []).filter(
+            l => String(l.employeeId) === String(employeeId)
+          )
+        );
 
-      const leaveRes = await getLeaveRecords();
-      setLeaves(
-        (leaveRes.data || []).filter(
-          l => String(l.employeeId) === String(employeeId)
-        )
-      );
+        const tsRes = await getTimesheetsByEmployee(employeeId);
+        setTimesheets(tsRes.data || []);
 
-      const tsRes = await getTimesheetsByEmployee(employeeId);
-      setTimesheets(tsRes.data || []);
+        const expRes = await getExpensesByEmployee(employeeId);
+        setExpenses(expRes.data || []);
 
-      const expRes = await getExpensesByEmployee(employeeId);
-      setExpenses(expRes.data || []);
+        const projRes = await getProjects();
+        setProjects(projRes.data || []);
 
-      const projRes = await getProjects();
-      setProjects(projRes.data || []);
+        const clientRes = await getClients();
+        setClients(clientRes.data || []);
 
-      const clientRes = await getClients();
-      setClients(clientRes.data || []);
+      } catch (e) {
+        console.error("Error fetching Employee 360 data:", e);
+        setErrorMsg(e.response?.data?.message || e.message || "Failed to load employee details.");
+      } finally {
+        setLoading(false);
+      }
+    };
 
-    } catch (e) {
-      console.error("Error fetching Employee 360 data:", e);
-    }
-  };
+    if (employeeId) fetch360Data();
+  }, [employeeId]);
 
-  if (employeeId) fetch360Data();
-}, [employeeId]);
+  if (loading) return <div style={{ padding: designSystem.spacing.lg, textAlign: "center" }}>Loading Employee 360° View...</div>;
 
-  if (!employee) return <div>Loading Employee 360 View...</div>;
+  if (errorMsg) {
+    return (
+      <div style={{ background: designSystem.colors.surface, borderRadius: designSystem.radius.md, padding: designSystem.spacing.lg, ...globalStyles.card, textAlign: "center" }}>
+        <h3 style={{ color: designSystem.colors.error, marginBottom: designSystem.spacing.md }}>Access or Loading Error</h3>
+        <p style={{ color: designSystem.colors.textSecondary, marginBottom: designSystem.spacing.lg }}>{errorMsg}</p>
+        <Button variant="primary" onClick={onBack}>← Back to Employee List</Button>
+      </div>
+    );
+  }
+
+  if (!employee) return null;
 
   const getProjectName = (projectId) => {
     const p = projects.find(proj => Number(proj.projectId) === Number(projectId));

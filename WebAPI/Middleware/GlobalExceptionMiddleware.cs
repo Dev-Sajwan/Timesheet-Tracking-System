@@ -1,7 +1,11 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Hosting;
 using System.Net;
 using System.Text.Json;
+using Domain.Exceptions;
 
 namespace WebAPI.Middleware
 {
@@ -35,6 +39,8 @@ namespace WebAPI.Middleware
             
             var (statusCode, message) = exception switch
             {
+                NotFoundException => (HttpStatusCode.NotFound, exception.Message),
+                BusinessRuleException => (HttpStatusCode.BadRequest, exception.Message),
                 ArgumentNullException => (HttpStatusCode.BadRequest, "Invalid request data"),
                 ArgumentException => (HttpStatusCode.BadRequest, exception.Message),
                 UnauthorizedAccessException => (HttpStatusCode.Unauthorized, "Unauthorized access"),

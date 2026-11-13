@@ -416,22 +416,55 @@ namespace WebAPI.Controllers
         // Admin: Reset employee password
         [Authorize]
         [HttpPost("{id}/reset-password")]
-        public async Task<IActionResult> ResetPassword(string id, [FromBody] ResetPasswordDto dto)
+        public async Task<IActionResult> ResetPassword(string id, [FromBody] ResetPasswordDto? dto)
         {
             try
             {
                 _logger.LogInformation("Resetting password for employee: {EmployeeId}", id);
-                var employee = await _employeeService.GetByIdAsync(id);
-                if (employee == null) return NotFound(new { Message = "Employee not found" });
+                var newPassword = dto?.NewPassword;
+                if (string.IsNullOrWhiteSpace(newPassword))
+                {
+                    return BadRequest(new { Message = "New password is required." });
+                }
 
-                var user = await _userManager.FindByIdAsync(employee.UserId ?? "");
-                if (user == null) return NotFound(new { Message = "Identity user not found" });
+                var employee = await _employeeService.GetByIdAsync(id);
+                ApplicationUser? user = null;
+
+                if (employee != null)
+                {
+                    if (!string.IsNullOrEmpty(employee.UserId))
+                    {
+                        user = await _userManager.FindByIdAsync(employee.UserId);
+                    }
+
+                    if (user == null && !string.IsNullOrEmpty(employee.Email))
+                    {
+                        user = await _userManager.FindByEmailAsync(employee.Email);
+                        if (user != null)
+                        {
+                            employee.UserId = user.Id;
+                            await _employeeService.UpdateAsync(employee);
+                        }
+                    }
+                }
+                else
+                {
+                    user = await _userManager.FindByIdAsync(id) ?? await _userManager.FindByEmailAsync(id);
+                }
+
+                if (user == null)
+                {
+                    return NotFound(new { Message = "User account not found for this employee." });
+                }
 
                 var token = await _userManager.GeneratePasswordResetTokenAsync(user);
-                var result = await _userManager.ResetPasswordAsync(user, token, dto.NewPassword);
+                var result = await _userManager.ResetPasswordAsync(user, token, newPassword);
                 
                 if (!result.Succeeded)
-                    return BadRequest(new { Message = "Failed to reset password", Errors = result.Errors });
+                {
+                    var errors = string.Join("; ", result.Errors.Select(e => e.Description));
+                    return BadRequest(new { Message = $"Failed to reset password: {errors}", Errors = result.Errors });
+                }
 
                 _logger.LogInformation("Password reset successfully for employee: {EmployeeId}", id);
                 return Ok(new { Message = "Password reset successfully." });

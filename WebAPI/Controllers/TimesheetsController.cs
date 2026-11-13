@@ -156,13 +156,36 @@ namespace WebAPI.Controllers
 
         // PUT: api/timesheets/approve/{id}
         [HttpPut("approve/{id}")]
-        [PermissionAuthorize("/api/approve/{id}", "PUT")]
+        [PermissionAuthorize("/api/timesheets/approve/{id}", "PUT")]
         [Authorize]
-        public async Task<IActionResult> Approve(int id, [FromBody] ApproveTimesheetDto dto)
+        public async Task<IActionResult> Approve(int id, [FromBody] ApproveTimesheetDto? dto = null)
         {
             try
             {
-                _logger.LogInformation("Approving/rejecting timesheet: {TimesheetId}, Status: {Status}", id, dto.ApprovalStatus);
+                string status = !string.IsNullOrEmpty(dto?.ApprovalStatus) ? dto.ApprovalStatus : "Approved";
+                
+                // If approvalStatus was passed in approverName position or vice versa, normalize it
+                if (status.Equals("Manager", StringComparison.OrdinalIgnoreCase) || 
+                    status.Equals("Admin", StringComparison.OrdinalIgnoreCase) || 
+                    status.Contains(" ") || 
+                    (!status.Equals("Approved", StringComparison.OrdinalIgnoreCase) && !status.Equals("Rejected", StringComparison.OrdinalIgnoreCase) && !status.Equals("Pending", StringComparison.OrdinalIgnoreCase)))
+                {
+                    // Looks like approverName was passed as the first arg or status is invalid
+                    dto = dto ?? new ApproveTimesheetDto();
+                    if (string.IsNullOrEmpty(dto.ApproverName)) dto.ApproverName = status;
+                    status = "Approved";
+                }
+
+                string approverName = !string.IsNullOrEmpty(dto?.ApproverName) 
+                    ? dto.ApproverName 
+                    : (User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value 
+                        ?? User.FindFirst("name")?.Value 
+                        ?? User.FindFirst("unique_name")?.Value 
+                        ?? "Manager");
+
+                string comments = dto?.Comments ?? "";
+
+                _logger.LogInformation("Approving/rejecting timesheet: {TimesheetId}, Status: {Status}, Approver: {Approver}", id, status, approverName);
                 var timesheet = await _timesheetService.GetByIdAsync(id);
                 if (timesheet == null) 
                 {
@@ -171,23 +194,26 @@ namespace WebAPI.Controllers
                 }
 
                 timesheet.Approvals ??= new List<Approval>();
-                timesheet.ApprovalStatus = dto.ApprovalStatus; // "Approved" or "Rejected"
+                timesheet.ApprovalStatus = status; 
+                timesheet.IsApproved = status.Equals("Approved", StringComparison.OrdinalIgnoreCase);
+                
                 timesheet.Approvals.Add(new Approval
                 {
                     TimesheetId = id,
-                    ApprovedBy = User.FindFirst("uid")?.Value ?? "Unknown",
+                    ApprovedBy = approverName,
                     ApprovalDate = DateTime.UtcNow,
-                    ApprovalType = dto.ApprovalStatus
+                    ApprovalType = "Manual",
+                    Description = comments
                 });
                 
                 await _timesheetService.UpdateAsync(timesheet);
-                _logger.LogInformation("Timesheet {Status} successfully: {TimesheetId}", dto.ApprovalStatus, id);
-                return Ok(new { Message = $"Timesheet {dto.ApprovalStatus.ToLower()}" });
+                _logger.LogInformation("Timesheet {Status} successfully: {TimesheetId}", status, id);
+                return Ok(new { Message = $"Timesheet {status.ToLower()} successfully" });
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error approving/rejecting timesheet: {TimesheetId}", id);
-                return StatusCode(500, new { Message = "An error occurred while processing the approval" });
+                return StatusCode(500, new { Message = ex.Message ?? "An error occurred while processing the approval" });
             }
         }
 

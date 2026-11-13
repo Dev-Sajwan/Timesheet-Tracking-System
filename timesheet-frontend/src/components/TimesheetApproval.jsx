@@ -136,7 +136,11 @@ export default function TimesheetApproval({ userRole }) {
     setSuccess("");
     try {
       const fullName = localStorage.getItem("fullName") || "Manager";
-      await approveTimesheet(timesheetId, fullName, comment.trim());
+      await approveTimesheet(timesheetId, {
+        approvalStatus: "Approved",
+        approverName: fullName,
+        comments: comment.trim()
+      });
       setSuccess("Timesheet approved successfully!");
       loadTimesheets();
       closeViewModal();

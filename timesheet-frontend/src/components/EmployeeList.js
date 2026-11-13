@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from "react";
-import { getEmployees, addEmployee, updateEmployee, assignEmployeeRole, resetEmployeePassword, getRoles } from "../Services/Api";
+import { getEmployees, addEmployee, updateEmployee, assignEmployeeRole, resetEmployeePassword, forgotPassword, getRoles } from "../Services/Api";
 import { jwtDecode } from "jwt-decode";
 import { designSystem, globalStyles } from "../styles/designSystem";
 import Modal from "./Modal";
@@ -11,7 +11,8 @@ import axios from "axios";
 
 export const uploadBulkEmployees = (data) => {
     const token = localStorage.getItem("token");
-    return axios.post("http://localhost:5162/api/employees/bulk", data, { headers: { Authorization: `Bearer ${token}` } });
+    const baseUrl = process.env.REACT_APP_API_BASE_URL || "http://localhost:5162/api";
+    return axios.post(`${baseUrl}/employees/bulk`, data, { headers: { Authorization: `Bearer ${token}` } });
 };
 
 export default function EmployeeList() {
@@ -149,14 +150,34 @@ export default function EmployeeList() {
     }
   };
 
-  const handleResetPassword = async (employeeId, password) => {
+  const handleResetPassword = async (employee, password) => {
     try {
-      await resetEmployeePassword(employeeId, password);
+      const id = typeof employee === "object" && employee !== null ? (employee.id || employee.userId) : employee;
+      if (!password || !password.trim()) {
+        alert("Please enter a new password.");
+        return;
+      }
+      await resetEmployeePassword(id, { newPassword: password });
       setResettingPassword(null);
       setNewPassword("");
       alert("Password reset successfully!");
     } catch (error) {
       alert("Failed to reset password: " + (error.response?.data?.message || error.message));
+    }
+  };
+
+  const handleSendResetLink = async (email) => {
+    try {
+      if (!email) {
+        alert("Employee does not have an email address configured.");
+        return;
+      }
+      await forgotPassword({ email });
+      alert(`Password reset link sent to ${email} successfully!`);
+      setResettingPassword(null);
+      setNewPassword("");
+    } catch (error) {
+      alert("Failed to send reset link: " + (error.response?.data?.message || error.message));
     }
   };
 
@@ -462,7 +483,7 @@ export default function EmployeeList() {
                   {isAdmin && (
                     <>
                       <Button variant="secondary" size="small" onClick={() => setAssigningRole(emp.id)} style={{ marginRight: designSystem.spacing.xs }}>Role</Button>
-                      <Button variant="secondary" size="small" onClick={() => setResettingPassword(emp.id)}>Reset Password</Button>
+                      <Button variant="secondary" size="small" onClick={() => setResettingPassword(emp)}>Reset Password</Button>
                     </>
                   )}
                 </td>
@@ -566,16 +587,39 @@ export default function EmployeeList() {
       <Modal
         isOpen={!!resettingPassword}
         onClose={() => { setResettingPassword(null); setNewPassword(""); }}
-        title="Reset Password"
+        title={`Reset Password ${resettingPassword?.name ? `- ${resettingPassword.name}` : ""}`}
         footer={
           <>
             <Button variant="secondary" onClick={() => { setResettingPassword(null); setNewPassword(""); }}>Cancel</Button>
-            <Button variant="primary" onClick={() => handleResetPassword(resettingPassword, newPassword)}>Reset</Button>
+            {resettingPassword?.email && (
+              <Button 
+                variant="secondary" 
+                onClick={() => handleSendResetLink(resettingPassword.email)}
+                style={{ marginRight: designSystem.spacing.xs }}
+              >
+                Send Reset Link
+              </Button>
+            )}
+            <Button variant="primary" onClick={() => handleResetPassword(resettingPassword, newPassword)}>Set Password</Button>
           </>
         }
       >
+        {resettingPassword?.email && (
+          <p style={{ ...designSystem.typography.bodySmall, color: designSystem.colors.textSecondary, marginBottom: designSystem.spacing.sm }}>
+            Employee Email: <strong>{resettingPassword.email}</strong>
+          </p>
+        )}
         <label style={labelStyle}>New Password</label>
-        <input type="password" placeholder="New Password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} style={inputStyle} />
+        <input 
+          type="password" 
+          placeholder="New Password (min 6 characters)" 
+          value={newPassword} 
+          onChange={(e) => setNewPassword(e.target.value)} 
+          style={inputStyle} 
+        />
+        <p style={{ ...designSystem.typography.bodySmall, color: designSystem.colors.textSecondary, marginTop: designSystem.spacing.xs }}>
+          You can set a new password directly above or click &quot;Send Reset Link&quot; to email a password reset link to the employee.
+        </p>
       </Modal>
     </div>
   );

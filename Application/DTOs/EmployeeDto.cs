@@ -47,6 +47,8 @@ public class AssignRoleRequest
     public class ApproveTimesheetDto
     {
         public string ApprovalStatus { get; set; } = "Pending"; // "Approved" or "Rejected"
+        public string ApproverName { get; set; } = string.Empty;
+        public string Comments { get; set; } = string.Empty;
     }
 
     public class ResetPasswordDto

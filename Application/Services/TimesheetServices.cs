@@ -28,10 +28,16 @@ namespace Application.Services
                 return allTimesheets;
             }
 
-            // Otherwise, filter timesheets where the current user is the Project Head or Project Lead of the timesheet's project
+            // Otherwise, filter timesheets where the current user is the Project Head or Project Lead of the timesheet's project OR the employee themselves
             var filteredTimesheets = new List<Timesheet>();
             foreach (var ts in allTimesheets)
             {
+                if (ts.EmployeeId == currentUserId || ts.Employee?.UserId == currentUserId)
+                {
+                    filteredTimesheets.Add(ts);
+                    continue;
+                }
+
                 if (ts.Project != null)
                 {
                     if (ts.Project.ProjectHeadId == currentUserId || ts.Project.ProjectLeadId == currentUserId)
