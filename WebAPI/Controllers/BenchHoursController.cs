@@ -5,6 +5,7 @@ using Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
+using WebAPI.Filters;
 
 namespace WebAPI.Controllers
 {
@@ -70,6 +71,7 @@ namespace WebAPI.Controllers
 
         // POST: api/benchhours
         [HttpPost]
+        [PermissionAuthorize("/api/benchhours", "POST")]
         public async Task<IActionResult> Add([FromBody] BenchHourDto dto)
         {
             try
@@ -89,6 +91,7 @@ namespace WebAPI.Controllers
 
         // DELETE: api/benchhours/{id}
         [HttpDelete("{id}")]
+        [PermissionAuthorize("/api/benchhours/{id}", "DELETE")]
         public async Task<IActionResult> Delete(int id)
         {
             try

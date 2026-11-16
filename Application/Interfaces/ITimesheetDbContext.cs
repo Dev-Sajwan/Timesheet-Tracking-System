@@ -28,6 +28,7 @@ namespace Application.Interfaces
         DbSet<PermissionSetPermission> PermissionSetPermissions { get; }
         DbSet<UserPermissionSet> UserPermissionSets { get; }
         DbSet<UserPermission> UserPermissions { get; }
+        DbSet<ProfilePermissionSet> ProfilePermissionSets { get; }
         DbSet<ApplicationUser> Users { get; }
         Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade Database { get; }
 

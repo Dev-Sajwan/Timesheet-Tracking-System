@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import { getHolidays, addHoliday, updateHoliday, deleteHoliday } from "../Services/Api";
 import { jwtDecode } from "jwt-decode";
 import { designSystem, globalStyles } from "../styles/designSystem";
@@ -54,16 +54,51 @@ export default function HolidayList() {
     }
   };
 
+  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+  const [allHolidays, setAllHolidays] = useState([]);
+
+  const currentYearNum = new Date().getFullYear();
+  const profileName = (localStorage.getItem("profileName") || "").toLowerCase();
+  const userRole = (localStorage.getItem("role") || "").toLowerCase();
+  const isSysAdmin = profileName.includes("admin") || profileName.includes("system administrator") || userRole === "admin" || userRole === "l1";
+
+  const availableYears = useMemo(() => {
+    const years = [currentYearNum - 1, currentYearNum];
+    if (isSysAdmin) {
+      years.push(currentYearNum + 1, currentYearNum + 2);
+    }
+    allHolidays.forEach(h => {
+      if (h.date) {
+        const y = new Date(h.date).getFullYear();
+        if (!years.includes(y)) years.push(y);
+      }
+    });
+    return Array.from(new Set(years)).sort((a, b) => b - a);
+  }, [currentYearNum, isSysAdmin, allHolidays]);
+
+  useEffect(() => {
+    checkPermissions();
+    loadHolidays();
+  }, []);
+
   const loadHolidays = async () => {
     try {
       const res = await getHolidays();
+      setAllHolidays(res.data || []);
       const currentYear = new Date().getFullYear();
-      const filteredHolidays = res.data.filter(h => new Date(h.date).getFullYear() >= currentYear)
+      const filteredHolidays = (res.data || []).filter(h => new Date(h.date).getFullYear() === currentYear)
       .sort((a, b) => new Date(a.date) - new Date(b.date));
       setHolidays(filteredHolidays);
     } catch (e) {
       setError("Failed to load holidays");
     }
+  };
+
+  const handleYearChange = (year) => {
+    setSelectedYear(year);
+    const filtered = allHolidays.filter(h => new Date(h.date).getFullYear() === Number(year))
+      .sort((a, b) => new Date(a.date) - new Date(b.date));
+    setHolidays(filtered);
   };
 
   const handleAddHoliday = async () => {
@@ -127,11 +162,23 @@ export default function HolidayList() {
     <div style={{ padding: designSystem.spacing.lg, maxWidth: "900px", margin: "0 auto", fontFamily: "Roboto, Arial, sans-serif" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: designSystem.spacing.md }}>
         <h2 style={{ margin: 0, ...designSystem.typography.h1, color: designSystem.colors.text }}>Holiday Management</h2>
-        {canEdit && (
-          <Button variant="primary" onClick={() => setShowForm(!showForm)}>
-            {showForm ? "Cancel" : "+ Add Holiday"}
-          </Button>
-        )}
+        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+          <label style={{ fontWeight: "bold" }}>Year:</label>
+          <select
+            value={selectedYear}
+            onChange={(e) => handleYearChange(e.target.value)}
+            style={{ padding: "6px 12px", borderRadius: designSystem.radius.sm, border: `1px solid ${designSystem.colors.border || "#ccc"}` }}
+          >
+            {availableYears.map(y => (
+              <option key={y} value={y}>{y}</option>
+            ))}
+          </select>
+          {canEdit && (
+            <Button variant="primary" onClick={() => setShowForm(!showForm)}>
+              {showForm ? "Cancel" : "+ Add Holiday"}
+            </Button>
+          )}
+        </div>
       </div>
 
       {!canEdit && (

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
-  import { getAllocationsByEmployee, getProjects, submitBatchTimesheet, saveTimesheetDraft, getTimesheetsByEmployee, deleteTimesheet } from "../Services/Api";
+  import { getAllocationsByEmployee, getProjects, submitBatchTimesheet, saveTimesheetDraft, getTimesheetsByEmployee, deleteTimesheet, cancelTimesheet } from "../Services/Api";
   import { designSystem, globalStyles } from "../styles/designSystem";
   import Button from "./Button";
 
@@ -47,6 +47,22 @@ export default function WeeklyTimesheet({ employeeId, onSubmitted, returnTo360Id
   const submittedTimesheets = useMemo(() => {
     return existingTimesheets.filter(ts => ts.approvalStatus !== "Draft");
   }, [existingTimesheets]);
+
+  const handleCancelTimesheet = async (timesheetId) => {
+    if (!window.confirm("Are you sure you want to cancel this pending timesheet?")) return;
+    try {
+      setError("");
+      setLoading(true);
+      await cancelTimesheet(timesheetId);
+      setSuccess("Timesheet cancelled successfully.");
+      loadExistingTimesheets();
+    } catch (e) {
+      console.error(e);
+      setError("Failed to cancel timesheet: " + (e.response?.data?.message || e.message));
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const totalPages = Math.ceil(submittedTimesheets.length / timesheetsPerPage) || 1;
 
@@ -254,7 +270,8 @@ export default function WeeklyTimesheet({ employeeId, onSubmitted, returnTo360Id
     }
     const draftsForWeek = existingTimesheets.filter(ts =>
       String(ts.approvalStatus).toLowerCase() === "draft" &&
-      String(ts.projectId) === String(selectedProjectId)
+      String(ts.projectId) === String(selectedProjectId) &&
+      formatDate(ts.weekStartDate || ts.date) === weekStart
     );
 
     if (draftsForWeek.length > 0) {
@@ -535,19 +552,55 @@ export default function WeeklyTimesheet({ employeeId, onSubmitted, returnTo360Id
                             <td style={{ ...globalStyles.tableCell }}>{ts.weekStartDate ? new Date(ts.weekStartDate).toLocaleDateString("en-GB") : "—"}</td>
                             <td style={{ ...globalStyles.tableCell }}>{(ts.entries || []).reduce((sum, e) => sum + (e.hours || 0), 0).toFixed(1)} hrs</td>
                             <td style={{ ...globalStyles.tableCell }}>{ts.date ? new Date(ts.date).toLocaleDateString() : "—"}</td>
-                            <td style={{ ...globalStyles.tableCell }}>{ts.entries?.[0]?.description || "No description provided"}</td>
                             <td style={{ ...globalStyles.tableCell }}>
-                              <span style={{ 
-                                padding: "2px 8px", 
-                                borderRadius: "12px", 
-                                fontSize: "12px",
-                                background: ts.approvalStatus === "Approved" ? "#E8F5E9" : 
-                                           ts.approvalStatus === "Rejected" ? "#FFEBEE" : "#FFF3E0",
-                                color: ts.approvalStatus === "Approved" ? "#2E7D32" : 
-                                       ts.approvalStatus === "Rejected" ? "#C62828" : "#E65100"
-                              }}>
-                                {ts.approvalStatus || "Pending"}
-                              </span>
+                                {((ts.entries?.[0]?.description || ts.description || "No description provided"))
+                                  .split(/(\[Comp-off:.*?hrs\])/g)
+                                  .map((part, index) =>
+                                    part.startsWith("[Comp-off:") ? (
+                                      <span
+                                        key={index}
+                                        style={{ backgroundColor: "#2E7D32", color: "#E8F5E9", borderRadius: "4px", fontWeight: 600 }}
+                                      >
+                                        {part}
+                                      </span>
+                                    ) : (
+                                      part
+                                    )
+                                  )}
+                              </td>
+                            <td style={{ ...globalStyles.tableCell }}>
+                              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                                <span style={{
+                                  padding: "2px 8px",
+                                  borderRadius: "12px",
+                                  fontSize: "12px",
+                                  background: ts.approvalStatus === "Approved" ? "#E8F5E9" :
+                                              ts.approvalStatus === "Rejected" ? "#FFEBEE" :
+                                              ts.approvalStatus === "Cancelled" ? "#ECEFF1" : "#FFF3E0",
+                                  color: ts.approvalStatus === "Approved" ? "#2E7D32" :
+                                        ts.approvalStatus === "Rejected" ? "#C62828" :
+                                        ts.approvalStatus === "Cancelled" ? "#455A64" : "#E65100"
+                                }}>
+                                  {ts.approvalStatus || "Pending"}
+                                </span>
+
+                                {String(ts.approvalStatus).toLowerCase() === "pending" && (
+                                  <Button
+                                    variant="secondary"
+                                    size="small"
+                                    onClick={() => handleCancelTimesheet(ts.timesheetId || ts.id)}
+                                    style={{
+                                      background: "#d97706",
+                                      color: "#fff",
+                                      border: "none",
+                                      padding: "2px 6px",
+                                      fontSize: "11px"
+                                    }}
+                                  >
+                                    Cancel
+                                  </Button>
+                                )}
+                              </div>
                             </td>
                           </tr>
                         );

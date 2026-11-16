@@ -5,6 +5,8 @@
 
         public int AllocationId { get; set; }
         public string? EmployeeId { get; set; }
+        public string? EmployeeName { get; set; }
+        public string? ProjectName { get; set; }
         public int? BusinessUnitId { get; set; }
         public int ProjectId { get; set; }
         public int AllocationPercent { get; set; }

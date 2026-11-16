@@ -4,6 +4,7 @@ using AutoMapper;
 using Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using WebAPI.Filters;
 
 namespace WebAPI.Controllers
 {
@@ -140,6 +141,7 @@ namespace WebAPI.Controllers
         }
 
         [HttpPost("approve")]
+        [PermissionAuthorize("/api/leaverecords/approve", "POST")]
         public async Task<IActionResult> ProcessApproval([FromBody] LeaveApprovalDto dto)
         {
             try
@@ -185,6 +187,7 @@ namespace WebAPI.Controllers
         }
 
         [HttpPost("balances/adjust")]
+        [PermissionAuthorize("/api/leaverecords/balances/adjust", "POST")]
         public async Task<IActionResult> AdjustBalance([FromBody] LeaveAdjustmentDto dto)
         {
             try
@@ -215,6 +218,7 @@ namespace WebAPI.Controllers
         }
 
         [HttpPut("types/{id}/quota")]
+        [PermissionAuthorize("/api/leaverecords/types/{id}/quota", "PUT")]
         public async Task<IActionResult> UpdateLeaveTypeQuota(int id, [FromBody] decimal defaultQuota)
         {
             try
@@ -230,6 +234,7 @@ namespace WebAPI.Controllers
         }
 
         [HttpDelete("{id}")]
+        [PermissionAuthorize("/api/leaverecords/{id}", "DELETE")]
         public async Task<IActionResult> Delete(int id)
         {
             try

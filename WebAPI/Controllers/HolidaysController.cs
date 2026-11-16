@@ -5,6 +5,7 @@ using Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
+using WebAPI.Filters;
 
 namespace WebAPI.Controllers
 {
@@ -82,7 +83,7 @@ namespace WebAPI.Controllers
 
         // POST: api/holidays (Admin, Manager only)
         [HttpPost]
-        [Authorize]
+        [PermissionAuthorize("/api/holidays", "POST")]
         public async Task<IActionResult> Add([FromBody] HolidayDto dto)
         {
             try
@@ -102,7 +103,7 @@ namespace WebAPI.Controllers
 
         // DELETE: api/holidays/{id} (Admin, Manager only)
         [HttpDelete("{id}")]
-        [Authorize]
+        [PermissionAuthorize("/api/holidays/{id}", "DELETE")]
         public async Task<IActionResult> Delete(int id)
         {
             try
@@ -121,7 +122,7 @@ namespace WebAPI.Controllers
 
         // PUT: api/holidays/{id} (Admin, Manager only)
         [HttpPut("{id}")]
-        [Authorize]
+        [PermissionAuthorize("/api/holidays/{id}", "PUT")]
         public async Task<IActionResult> Update(int id, [FromBody] HolidayDto dto)
         {
             try

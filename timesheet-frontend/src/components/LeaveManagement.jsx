@@ -236,6 +236,22 @@ const LeaveManagement = () => {
     }
   };
 
+  const currentYearNum = new Date().getFullYear();
+
+  const availableYears = useMemo(() => {
+    const years = [currentYearNum - 1, currentYearNum];
+    if (isAdmin) {
+      years.push(currentYearNum + 1, currentYearNum + 2, currentYearNum + 3);
+    }
+    leaveRecords.forEach(r => {
+      if (r.startDate) {
+        const y = new Date(r.startDate).getFullYear();
+        if (!years.includes(y)) years.push(y);
+      }
+    });
+    return Array.from(new Set(years)).sort((a, b) => b - a);
+  }, [currentYearNum, isAdmin, leaveRecords]);
+
   const filteredLeaveRecords = useMemo(() => {
     return leaveRecords.filter(r => {
       if (!r.startDate) return false;
@@ -249,6 +265,20 @@ const LeaveManagement = () => {
       return true;
     });
   }, [leaveRecords, selectedYear, selectedEmployeeFilter]);
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 8;
+  const totalPages = Math.ceil(filteredLeaveRecords.length / itemsPerPage) || 1;
+  const paginatedLeaveRecords = useMemo(() => {
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    return filteredLeaveRecords.slice(startIndex, startIndex + itemsPerPage);
+  }, [filteredLeaveRecords, currentPage]);
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(1);
+    }
+  }, [totalPages, currentPage]);
 
   const selectedEmployeeName = useMemo(() => {
     if (!selectedEmployeeFilter) return "";
@@ -284,10 +314,9 @@ const LeaveManagement = () => {
             onChange={(e) => setSelectedYear(parseInt(e.target.value))}
             style={{ padding: "6px 12px", borderRadius: designSystem.radius.sm, border: `1px solid ${designSystem.colors.border}` }}
           >
-            <option value={2026}>2026</option>
-            <option value={2025}>2025</option>
-            <option value={2024}>2024</option>
-            <option value={2023}>2023</option>
+            {availableYears.map(y => (
+              <option key={y} value={y}>{y}</option>
+            ))}
           </select>
         </div>
       </div>
@@ -494,7 +523,7 @@ const LeaveManagement = () => {
                     </td>
                   </tr>
                 ) : (
-                  filteredLeaveRecords.map((r) => (
+                  paginatedLeaveRecords.map((r) => (
                     <tr key={r.leaveRecordId} style={{ borderBottom: `1px solid ${designSystem.colors.divider}` }}>
                       <td style={{ padding: "12px" }}>{r.employeeName || r.employeeId}</td>
                       <td style={{ padding: "12px" }}>{r.leaveTypeName}</td>
@@ -530,6 +559,32 @@ const LeaveManagement = () => {
               </tbody>
             </table>
           </div>
+
+          {totalPages > 1 && (
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: designSystem.spacing.md, padding: `0 ${designSystem.spacing.sm}` }}>
+              <span style={{ fontSize: "14px", color: designSystem.colors.textSecondary }}>
+                Page {currentPage} of {totalPages}
+              </span>
+              <div style={{ display: "flex", gap: designSystem.spacing.xs }}>
+                <Button
+                  variant="secondary"
+                  size="small"
+                  onClick={() => setCurrentPage(p => Math.max(p - 1, 1))}
+                  disabled={currentPage === 1}
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="small"
+                  onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))}
+                  disabled={currentPage === totalPages}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

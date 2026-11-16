@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback } from "react";
-import { getAllTimesheets, approveTimesheet, rejectTimesheet, getEmployees } from "../Services/Api";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { getAllTimesheets, approveTimesheet, rejectTimesheet, getEmployees, getClients } from "../Services/Api";
 import { designSystem, globalStyles } from "../styles/designSystem";
 import Button from "./Button";
 import { jwtDecode } from "jwt-decode";
@@ -9,7 +9,7 @@ export default function TimesheetApproval({ userRole }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [filterStatus, setFilterStatus] = useState("All");
+  const [filterStatus, setFilterStatus] = useState("Pending");
   const [searchTerm, setSearchTerm] = useState("");
   const [dateFilter, setDateFilter] = useState("");
   const [viewModalOpen, setViewModalOpen] = useState(false);
@@ -17,6 +17,20 @@ export default function TimesheetApproval({ userRole }) {
   const [returnTo360Id, setReturnTo360Id] = useState("");
   const [employeeFilterId, setEmployeeFilterId] = useState("");
   const [employees, setEmployees] = useState([]);
+  const [clients, setClients] = useState([]);
+
+  useEffect(() => {
+    const fetchClients = async () => {
+      try {
+        const res = await getClients();
+        setClients(res.data || []);
+      } catch (error) {
+        console.error("Error fetching clients:", error);
+      }
+    };
+
+    fetchClients();
+  }, []);
 
   useEffect(() => {
     const filterEmp = localStorage.getItem("timesheetEmployeeFilter");
@@ -183,6 +197,9 @@ export default function TimesheetApproval({ userRole }) {
     setSelectedTimesheet(null);
   };
 
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 8;
+
   const filteredTimesheets = timesheets.filter(ts => {
   // Employee 360 filter using Employee ID
   if (
@@ -225,6 +242,18 @@ export default function TimesheetApproval({ userRole }) {
 
   return true;
 });
+
+  const totalPages = Math.ceil(filteredTimesheets.length / itemsPerPage) || 1;
+  const paginatedTimesheets = useMemo(() => {
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    return filteredTimesheets.slice(startIndex, startIndex + itemsPerPage);
+  }, [filteredTimesheets, currentPage]);
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(1);
+    }
+  }, [totalPages, currentPage]);
 
   const getTotalHours = (entries) => {
     return (entries || []).reduce((sum, e) => sum + (e.hours || 0), 0).toFixed(1);
@@ -331,7 +360,7 @@ export default function TimesheetApproval({ userRole }) {
                 </tr>
               </thead>
               <tbody>
-                {filteredTimesheets.map((ts) => {
+                {paginatedTimesheets.map((ts) => {
                     const proj = ts.project ? ts.project : { projectName: `Project ${ts.projectId}` };
                     const emp = ts.employee ? ts.employee : { name: `Employee ${ts.employeeId}` };
                     const timesheetId = ts.timesheetId || ts.id;
@@ -423,6 +452,32 @@ export default function TimesheetApproval({ userRole }) {
               </tbody>
             </table>
           </div>
+
+          {totalPages > 1 && (
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: designSystem.spacing.md, padding: `0 ${designSystem.spacing.sm}` }}>
+              <span style={{ fontSize: "14px", color: designSystem.colors.textSecondary }}>
+                Page {currentPage} of {totalPages}
+              </span>
+              <div style={{ display: "flex", gap: designSystem.spacing.xs }}>
+                <Button
+                  variant="secondary"
+                  size="small"
+                  onClick={() => setCurrentPage(p => Math.max(p - 1, 1))}
+                  disabled={currentPage === 1}
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="small"
+                  onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))}
+                  disabled={currentPage === totalPages}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -464,7 +519,17 @@ export default function TimesheetApproval({ userRole }) {
               <div>
                 <label style={{ fontSize: "12px", color: designSystem.colors.textSecondary, display: "block", marginBottom: "4px" }}>Project</label>
                 <div style={{ fontWeight: 500 }}>{selectedTimesheet.project?.projectName || `Project ${selectedTimesheet.projectId}`}</div>
-                <div style={{ fontSize: "12px", color: designSystem.colors.textSecondary }}>{selectedTimesheet.project?.clientId ? `Client: ${selectedTimesheet.project.clientId}` : ""}</div>
+                <div style={{ fontSize: "12px", color: designSystem.colors.textSecondary }}>
+                {(() => {
+                  const clientId = selectedTimesheet.project?.clientId;
+
+                  const client = clients.find(
+                    c => String(c.clientId) === String(clientId)
+                  );
+
+                  return client ? `Client: ${client.clientName}` : "";
+                })()}
+              </div>
               </div>
               <div>
                 <label style={{ fontSize: "12px", color: designSystem.colors.textSecondary, display: "block", marginBottom: "4px" }}>Week</label>

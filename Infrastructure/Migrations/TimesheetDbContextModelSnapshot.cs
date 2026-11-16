@@ -364,13 +364,15 @@ namespace Infrastructure.Migrations
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(450)");
 
                     b.HasKey("ExpenseClaimId");
 
                     b.HasIndex("EmployeeId");
 
                     b.HasIndex("ProjectId");
+
+                    b.HasIndex("Status");
 
                     b.ToTable("ExpenseClaims");
                 });
@@ -477,7 +479,7 @@ namespace Infrastructure.Migrations
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<decimal>("TotalDays")
                         .HasColumnType("decimal(18,2)");
@@ -487,6 +489,8 @@ namespace Infrastructure.Migrations
                     b.HasIndex("EmployeeId");
 
                     b.HasIndex("LeaveTypeId");
+
+                    b.HasIndex("Status");
 
                     b.ToTable("LeaveRecords");
                 });
@@ -641,6 +645,21 @@ namespace Infrastructure.Migrations
                     b.HasKey("ProfileId");
 
                     b.ToTable("Profiles");
+                });
+
+            modelBuilder.Entity("Domain.Entities.ProfilePermissionSet", b =>
+                {
+                    b.Property<int>("ProfileId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PermissionSetId")
+                        .HasColumnType("int");
+
+                    b.HasKey("ProfileId", "PermissionSetId");
+
+                    b.HasIndex("PermissionSetId");
+
+                    b.ToTable("ProfilePermissionSets");
                 });
 
             modelBuilder.Entity("Domain.Entities.Project", b =>
@@ -901,7 +920,7 @@ namespace Infrastructure.Migrations
 
                     b.Property<string>("ApprovalStatus")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<DateTime>("Date")
                         .HasColumnType("datetime2");
@@ -931,9 +950,13 @@ namespace Infrastructure.Migrations
 
                     b.HasKey("TimesheetId");
 
+                    b.HasIndex("ApprovalStatus");
+
                     b.HasIndex("EmployeeId");
 
                     b.HasIndex("ProjectId");
+
+                    b.HasIndex("WeekStartDate");
 
                     b.ToTable("Timesheets");
                 });
@@ -1124,6 +1147,25 @@ namespace Infrastructure.Migrations
                     b.Navigation("Permission");
 
                     b.Navigation("PermissionSet");
+                });
+
+            modelBuilder.Entity("Domain.Entities.ProfilePermissionSet", b =>
+                {
+                    b.HasOne("Domain.Entities.PermissionSet", "PermissionSet")
+                        .WithMany("ProfilePermissionSets")
+                        .HasForeignKey("PermissionSetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.Profile", "Profile")
+                        .WithMany("ProfilePermissionSets")
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("PermissionSet");
+
+                    b.Navigation("Profile");
                 });
 
             modelBuilder.Entity("Domain.Entities.Project", b =>
@@ -1327,11 +1369,15 @@ namespace Infrastructure.Migrations
 
                     b.Navigation("PermissionSetPermissions");
 
+                    b.Navigation("ProfilePermissionSets");
+
                     b.Navigation("UserPermissionSets");
                 });
 
             modelBuilder.Entity("Domain.Entities.Profile", b =>
                 {
+                    b.Navigation("ProfilePermissionSets");
+
                     b.Navigation("Users");
                 });
 

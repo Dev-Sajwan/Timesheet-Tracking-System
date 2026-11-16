@@ -110,6 +110,7 @@ export const approveTimesheet = (id, statusOrData, approverName, comments) => {
 export const rejectTimesheet = (id, approverName, comments) => api.put(`/timesheets/approve/${id}`, { approvalStatus: "Rejected", approverName, comments });
 export const submitBatchTimesheet = (data) => api.post('/timesheets/batch', data);
 export const deleteTimesheet = (id) => api.delete(`/timesheets/${id}`);
+export const cancelTimesheet = (id) => api.put(`/timesheets/cancel/${id}`);
 
 // Holidays - Controller route: api/holidays
 export const getHolidays = () => api.get('/holidays');
@@ -143,6 +144,9 @@ export const createProfile = (data) => api.post('/profile/profiles', data);
 export const updateProfile = (id, data) => api.put(`/profile/profiles/${id}`, data);
 export const deleteProfile = (id) => api.delete(`/profile/profiles/${id}`);
 export const assignProfileToUser = (userId, profileId) => api.put(`/profile/users/${userId}/profile`, { ProfileId: profileId });
+export const getProfilePermissionSets = (profileId) => api.get(`/profile/profiles/${profileId}/permission-sets`);
+export const assignPermissionSetToProfile = (profileId, setId) => api.post(`/profile/profiles/${profileId}/permission-sets/${setId}`);
+export const unassignPermissionSetFromProfile = (profileId, setId) => api.delete(`/profile/profiles/${profileId}/permission-sets/${setId}`);
 
 // Permissions - Controller route: api/permissions
 export const getPermissionSets = () => api.get('/permissions/permission-sets');

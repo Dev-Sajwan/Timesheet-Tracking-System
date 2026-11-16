@@ -10,4 +10,5 @@ public class Profile
     public bool IsSystemAdmin { get; set; } = false;
 
     public ICollection<ApplicationUser> Users { get; set; } = new List<ApplicationUser>();
+    public ICollection<ProfilePermissionSet> ProfilePermissionSets { get; set; } = new List<ProfilePermissionSet>();
 }

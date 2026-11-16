@@ -24,33 +24,7 @@ namespace Application.Services
         
         public async Task<IEnumerable<Allocation>> GetAllAsync(string currentUserRole)
         {
-            // Admin or L1 bypass - return all allocations
-            if (string.IsNullOrEmpty(currentUserRole) || currentUserRole == "L1" || currentUserRole == "L2")
-                return await _repository.GetAllAsync();
-
-            var allAllocations = await _repository.GetAllAsync();
-            var filteredAllocations = new List<Allocation>();
-            
-            foreach (var alloc in allAllocations)
-            {
-                var employee = await _employeeRepository.GetByIdAsync(alloc.EmployeeId ?? "");
-                if (employee != null && !string.IsNullOrEmpty(employee.UserId))
-                {
-                    var user = await _userManager.FindByIdAsync(employee.UserId);
-                    if (user != null)
-                    {
-                        var roles = await _userManager.GetRolesAsync(user);
-                        var userRole = roles.FirstOrDefault(r => r.StartsWith("L"));
-                        var allowedRoles = GetAllowedRoles(currentUserRole);
-                        if (userRole != null && allowedRoles.Contains(userRole))
-                        {
-                            filteredAllocations.Add(alloc);
-                        }
-                    }
-                }
-            }
-            
-            return filteredAllocations;
+            return await _repository.GetAllAsync();
         }
 
         private List<string> GetAllowedRoles(string currentUserRole)

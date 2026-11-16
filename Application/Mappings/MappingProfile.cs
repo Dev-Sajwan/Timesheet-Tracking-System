@@ -36,7 +36,12 @@ namespace Application.Mappings
                 .ForMember(dest => dest.ProjectHead, opt => opt.Ignore())
                 .ForMember(dest => dest.ProjectLead, opt => opt.Ignore());
             CreateMap<Client, ClientDto>().ReverseMap();
-            CreateMap<Allocation, AllocationDto>().ReverseMap();
+            CreateMap<Allocation, AllocationDto>()
+                .ForMember(dest => dest.EmployeeName, opt => opt.MapFrom(src => src.Employee != null ? src.Employee.Name : null))
+                .ForMember(dest => dest.ProjectName, opt => opt.MapFrom(src => src.Project != null ? src.Project.ProjectName : null))
+                .ReverseMap()
+                .ForMember(dest => dest.Employee, opt => opt.Ignore())
+                .ForMember(dest => dest.Project, opt => opt.Ignore());
             CreateMap<BenchHour, BenchHourDto>().ReverseMap();
             CreateMap<Holiday, HolidayDto>().ReverseMap();
             CreateMap<LeaveRecord, LeaveRecordDto>().ReverseMap();

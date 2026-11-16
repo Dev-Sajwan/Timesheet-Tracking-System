@@ -16,7 +16,10 @@ namespace Infrastructure.Persistence
             await _context.SaveChangesAsync();
         }
 
-        public async Task<IEnumerable<Allocation>> GetAllAsync() => await _context.Allocations.ToListAsync();
+        public async Task<IEnumerable<Allocation>> GetAllAsync() => await _context.Allocations
+            .Include(a => a.Employee)
+            .Include(a => a.Project)
+            .ToListAsync();
         public async Task<Allocation?> GetByIdAsync(int id) => await _context.Allocations.FindAsync(id);
 
         public async Task<List<Allocation>> GetByEmployeeAndProjectAsync(string employeeId)

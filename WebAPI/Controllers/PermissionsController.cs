@@ -29,6 +29,7 @@ namespace WebAPI.Controllers
 
         // ========== APIs ==========
         [HttpGet("apis")]
+        [Authorize(Roles = "Admin,L1")]
         public async Task<IActionResult> GetAllApis()
         {
             var apis = await _permissionService.GetAllApisAsync();
@@ -37,6 +38,7 @@ namespace WebAPI.Controllers
 
         // ========== Permissions ==========
         [HttpGet("permissions")]
+        [Authorize(Roles = "Admin,L1")]
         public async Task<IActionResult> GetAllPermissions()
         {
             var permissions = await _permissionService.GetAllPermissionsAsync();
@@ -52,6 +54,7 @@ namespace WebAPI.Controllers
         public class PermissionCreateDto { public string Name { get; set; } public string Description { get; set; } public List<int> ApiIds { get; set; } public bool IsSensitive { get; set; } }
 
         [HttpPost("permissions")]
+        [Authorize(Roles = "Admin,L1")]
         public async Task<IActionResult> CreatePermission([FromBody] PermissionCreateDto dto)
         {
             var p = await _permissionService.CreatePermissionAsync(dto.Name, dto.Description, dto.ApiIds, dto.IsSensitive);
@@ -59,6 +62,7 @@ namespace WebAPI.Controllers
         }
 
         [HttpPut("permissions/{id}")]
+        [Authorize(Roles = "Admin,L1")]
         public async Task<IActionResult> UpdatePermission(int id, [FromBody] PermissionCreateDto dto)
         {
             var p = await _permissionService.UpdatePermissionAsync(id, dto.Name, dto.Description, dto.ApiIds, dto.IsSensitive);
@@ -67,6 +71,7 @@ namespace WebAPI.Controllers
         }
 
         [HttpDelete("permissions/{id}")]
+        [Authorize(Roles = "Admin,L1")]
         public async Task<IActionResult> DeletePermission(int id)
         {
             await _permissionService.DeletePermissionAsync(id);
@@ -75,6 +80,7 @@ namespace WebAPI.Controllers
 
         // ========== Permission Sets ==========
         [HttpGet("permission-sets")]
+        [Authorize(Roles = "Admin,L1")]
         public async Task<IActionResult> GetPermissionSets()
         {
             var sets = await _permissionService.GetAllPermissionSetsAsync();
@@ -99,6 +105,7 @@ namespace WebAPI.Controllers
         public class PermissionSetCreateDto { public string Name { get; set; } public string Description { get; set; } public List<int> PermissionIds { get; set; } }
 
         [HttpPost("permission-sets")]
+        [Authorize(Roles = "Admin,L1")]
         public async Task<IActionResult> CreatePermissionSet([FromBody] PermissionSetCreateDto dto)
         {
             var p = await _permissionService.CreatePermissionSetAsync(dto.Name, dto.Description, dto.PermissionIds);
@@ -106,6 +113,7 @@ namespace WebAPI.Controllers
         }
 
         [HttpPut("permission-sets/{id}")]
+        [Authorize(Roles = "Admin,L1")]
         public async Task<IActionResult> UpdatePermissionSet(int id, [FromBody] PermissionSetCreateDto dto)
         {
             var p = await _permissionService.UpdatePermissionSetAsync(id, dto.Name, dto.Description, dto.PermissionIds);
@@ -114,6 +122,7 @@ namespace WebAPI.Controllers
         }
 
         [HttpDelete("permission-sets/{id}")]
+        [Authorize(Roles = "Admin,L1")]
         public async Task<IActionResult> DeletePermissionSet(int id)
         {
             var sets = await _permissionService.GetAllPermissionSetsAsync();
@@ -127,6 +136,7 @@ namespace WebAPI.Controllers
 
         // ========== User Permission Assignments ==========
         [HttpGet("users/{userId}/permissions")]
+        [Authorize(Roles = "Admin,L1")]
         public async Task<IActionResult> GetUserPermissions(string userId)
         {
             var user = await _userManager.FindByIdAsync(userId);
@@ -153,6 +163,7 @@ namespace WebAPI.Controllers
         public class UserPermissionAssignDto { public int PermissionId { get; set; } }
 
         [HttpPost("users/{userId}/permissions")]
+        [Authorize(Roles = "Admin,L1")]
         public async Task<IActionResult> AssignPermissionToUser(string userId, [FromBody] UserPermissionAssignDto dto)
         {
             var user = await _userManager.FindByIdAsync(userId);
@@ -168,6 +179,7 @@ namespace WebAPI.Controllers
         }
 
         [HttpDelete("users/{userId}/permissions/{permissionId}")]
+        [Authorize(Roles = "Admin,L1")]
         public async Task<IActionResult> UnassignPermissionFromUser(string userId, int permissionId)
         {
             await _permissionService.UnassignPermissionFromUserAsync(userId, permissionId);
@@ -176,6 +188,7 @@ namespace WebAPI.Controllers
 
         // ========== User Permission Set Assignments ==========
         [HttpGet("users/{userId}/permission-sets")]
+        [Authorize(Roles = "Admin,L1")]
         public async Task<IActionResult> GetUserPermissionSets(string userId)
         {
             var user = await _userManager.FindByIdAsync(userId);
@@ -204,6 +217,7 @@ namespace WebAPI.Controllers
         public class UserPermissionSetAssignDto { public int PermissionSetId { get; set; } }
 
         [HttpPost("users/{userId}/permission-sets")]
+        [Authorize(Roles = "Admin,L1")]
         public async Task<IActionResult> AssignPermissionSetToUser(string userId, [FromBody] UserPermissionSetAssignDto dto)
         {
             var user = await _userManager.FindByIdAsync(userId);
@@ -222,6 +236,7 @@ namespace WebAPI.Controllers
         }
 
         [HttpDelete("users/{userId}/permission-sets/{permissionSetId}")]
+        [Authorize(Roles = "Admin,L1")]
         public async Task<IActionResult> UnassignPermissionSetFromUser(string userId, int permissionSetId)
         {
             var permissionSet = await _context.PermissionSets.FindAsync(permissionSetId);
@@ -234,6 +249,7 @@ namespace WebAPI.Controllers
 
         // ========== Current User Permissions ==========
         [HttpGet("my-permissions")]
+        [Authorize]
         public async Task<IActionResult> GetMyPermissions()
         {
             var userId = User.FindFirst("uid")?.Value;

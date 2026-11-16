@@ -134,6 +134,36 @@ namespace WebAPI.Controllers
             }
         }
 
+        // PUT: api/timesheets/cancel/{id}
+        [HttpPut("cancel/{id}")]
+        public async Task<IActionResult> Cancel(int id)
+        {
+            try
+            {
+                _logger.LogInformation("Cancelling timesheet: {TimesheetId}", id);
+                var timesheet = await _timesheetService.GetByIdAsync(id);
+                if (timesheet == null)
+                {
+                    return NotFound(new { Message = "Timesheet not found." });
+                }
+
+                if (!string.Equals(timesheet.ApprovalStatus, "Pending", StringComparison.OrdinalIgnoreCase))
+                {
+                    return BadRequest(new { Message = "Only pending timesheets can be cancelled." });
+                }
+
+                timesheet.ApprovalStatus = "Cancelled";
+                await _timesheetService.UpdateAsync(timesheet);
+                _logger.LogInformation("Timesheet cancelled successfully: {TimesheetId}", id);
+                return Ok(new { Message = "Timesheet cancelled successfully!" });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error cancelling timesheet: {TimesheetId}", id);
+                return StatusCode(500, new { Message = "An error occurred while cancelling the timesheet" });
+            }
+        }
+
         // DELETE: api/timesheets/{id}
 
         [HttpDelete("{id}")]

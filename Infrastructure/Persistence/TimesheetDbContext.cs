@@ -31,6 +31,7 @@ namespace Infrastructure.Persistence
         public DbSet<PermissionSetPermission> PermissionSetPermissions { get; set; }
         public DbSet<UserPermissionSet> UserPermissionSets { get; set; }
         public DbSet<UserPermission> UserPermissions { get; set; }
+        public DbSet<ProfilePermissionSet> ProfilePermissionSets { get; set; }
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
@@ -113,6 +114,20 @@ namespace Infrastructure.Persistence
                 .HasOne(ups => ups.PermissionSet)
                 .WithMany(ps => ps.UserPermissionSets)
                 .HasForeignKey(ups => ups.PermissionSetId);
+
+            // Configure ProfilePermissionSet
+            builder.Entity<ProfilePermissionSet>()
+                .HasKey(pps => new { pps.ProfileId, pps.PermissionSetId });
+
+            builder.Entity<ProfilePermissionSet>()
+                .HasOne(pps => pps.Profile)
+                .WithMany(p => p.ProfilePermissionSets)
+                .HasForeignKey(pps => pps.ProfileId);
+
+            builder.Entity<ProfilePermissionSet>()
+                .HasOne(pps => pps.PermissionSet)
+                .WithMany(ps => ps.ProfilePermissionSets)
+                .HasForeignKey(pps => pps.PermissionSetId);
 
             // Configure Permission entity
             builder.Entity<Permission>()

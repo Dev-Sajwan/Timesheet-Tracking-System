@@ -1,5 +1,6 @@
 
 import React, { useEffect, useState } from "react";
+import { jwtDecode } from "jwt-decode";
 import {
   getProjects,
   addProject,
@@ -79,6 +80,7 @@ export default function ProjectList() {
   const [showForm, setShowForm] = useState(false);
 
   const [searchTerm, setSearchTerm] = useState("");
+  const [canManageProjects, setCanManageProjects] = useState(false);
   const [sortColumn, setSortColumn] = useState("ProjectName");
   const [sortDirection, setSortDirection] = useState("asc");
 
@@ -125,7 +127,41 @@ export default function ProjectList() {
 
   useEffect(() => {
     loadInitialData();
+    checkProjectPermissions();
   }, []);
+
+  const checkProjectPermissions = () => {
+    const rawPerms = localStorage.getItem("permissions");
+    let perms = [];
+    try {
+      const parsed = JSON.parse(rawPerms);
+      if (Array.isArray(parsed)) perms = parsed;
+      else if (parsed?.permissions) perms = parsed.permissions;
+      if (parsed?.apis && parsed.apis.some(a => a.includes("/api/projects"))) {
+        setCanManageProjects(true);
+        return;
+      }
+    } catch (e) {
+      perms = [];
+    }
+    const hasPerm = perms.some(p => typeof p === "string" && (p.toLowerCase().includes("project") || p.toLowerCase().includes("admin")));
+    if (hasPerm) {
+      setCanManageProjects(true);
+      return;
+    }
+    const token = localStorage.getItem("token");
+    if (token) {
+      try {
+        const decoded = jwtDecode(token);
+        const roles = decoded["http://schemas.microsoft.com/ws/2008/06/identity/claims/role"] || [];
+        const rolesArray = Array.isArray(roles) ? roles : [roles];
+        const isSysAdmin = decoded.isSystemAdmin === true || decoded.isSystemAdmin === "true";
+        setCanManageProjects(isSysAdmin || rolesArray.includes("Admin") || rolesArray.includes("L1") || rolesArray.includes("L2"));
+      } catch (e) {
+        setCanManageProjects(false);
+      }
+    }
+  };
 
   const loadInitialData = async () => {
     try {
@@ -623,9 +659,11 @@ export default function ProjectList() {
           Projects
         </h2>
 
-        <Button variant="primary" onClick={openAddPopup}>
-          + Add Project
-        </Button>
+        {canManageProjects && (
+          <Button variant="primary" onClick={openAddPopup}>
+            + Add Project
+          </Button>
+        )}
       </div>
 
       {/* Search and sorting */}
@@ -720,22 +758,26 @@ export default function ProjectList() {
                     View
                   </Button>
 
-                  <Button
-                    variant="secondary"
-                    size="small"
-                    onClick={() => openEditPopup(project)}
-                    style={{ marginRight: designSystem.spacing.xs }}
-                  >
-                    Edit
-                  </Button>
+                  {canManageProjects && (
+                    <>
+                      <Button
+                        variant="secondary"
+                        size="small"
+                        onClick={() => openEditPopup(project)}
+                        style={{ marginRight: designSystem.spacing.xs }}
+                      >
+                        Edit
+                      </Button>
 
-                  <Button
-                    variant="secondary"
-                    size="small"
-                    onClick={() => handleDelete(project.projectId)}
-                  >
-                    Delete
-                  </Button>
+                      <Button
+                        variant="secondary"
+                        size="small"
+                        onClick={() => handleDelete(project.projectId)}
+                      >
+                        Delete
+                      </Button>
+                    </>
+                  )}
                 </td>
               </tr>
             ))}
@@ -1181,10 +1223,6 @@ export default function ProjectList() {
             >
               Project Details
             </h2>
-
-            <p>
-              <strong>Project ID:</strong> {selectedProject.projectId}
-            </p>
 
             <p>
               <strong>Project Name:</strong>{" "}

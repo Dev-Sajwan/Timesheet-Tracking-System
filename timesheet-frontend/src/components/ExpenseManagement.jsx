@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { getExpenses, createExpense, updateExpense, deleteExpense, updateExpenseStatus, getProjects, getAllocationsByEmployee, getEmployees } from "../Services/Api";
 import { designSystem, globalStyles } from "../styles/designSystem";
 import Button from "./Button";
@@ -191,7 +191,32 @@ const [employeesLoading, setEmployeesLoading] = useState(true);
     }
   };
 
+  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+
+  const currentYearNum = new Date().getFullYear();
+  const expProfileName = (localStorage.getItem("profileName") || "").toLowerCase();
+  const expUserRole = (localStorage.getItem("role") || "").toLowerCase();
+  const isSysAdmin = expProfileName.includes("admin") || expProfileName.includes("system administrator") || expUserRole === "admin" || expUserRole === "l1";
+
+  const availableYears = useMemo(() => {
+    const years = [currentYearNum - 1, currentYearNum];
+    if (isSysAdmin) {
+      years.push(currentYearNum + 1, currentYearNum + 2);
+    }
+    expenses.forEach(exp => {
+      if (exp.date) {
+        const y = new Date(exp.date).getFullYear();
+        if (!years.includes(y)) years.push(y);
+      }
+    });
+    return Array.from(new Set(years)).sort((a, b) => b - a);
+  }, [currentYearNum, isSysAdmin, expenses]);
+
   const filteredExpenses = expenses.filter(exp => {
+    if (exp.date) {
+      const year = new Date(exp.date).getFullYear();
+      if (year !== Number(selectedYear)) return false;
+    }
     if (!selectedEmployeeFilter) return true;
     return String(exp.employeeId) === String(selectedEmployeeFilter);
   });
@@ -213,7 +238,19 @@ const [employeesLoading, setEmployeesLoading] = useState(true);
           )}
           <h2 style={{ ...designSystem.typography.h2, margin: 0 }}>Expense Management</h2>
         </div>
-        <Button variant="primary" onClick={openCreateModal}>Submit Expense Claim</Button>
+        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+          <label style={{ fontWeight: "bold" }}>Year:</label>
+          <select
+            value={selectedYear}
+            onChange={(e) => setSelectedYear(Number(e.target.value))}
+            style={{ padding: "6px 12px", borderRadius: designSystem.radius.sm, border: `1px solid ${designSystem.colors.border || "#ccc"}` }}
+          >
+            {availableYears.map(y => (
+              <option key={y} value={y}>{y}</option>
+            ))}
+          </select>
+          <Button variant="primary" onClick={openCreateModal}>Submit Expense Claim</Button>
+        </div>
       </div>
 
       {selectedEmployeeFilter && (

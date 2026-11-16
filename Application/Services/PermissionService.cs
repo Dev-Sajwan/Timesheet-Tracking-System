@@ -34,6 +34,9 @@ namespace Application.Services
         Task DeleteProfileAsync(int id);
         Task AssignProfileToUserAsync(string userId, int? profileId);
         Task<Profile?> GetUserProfileAsync(string userId);
+        Task<IEnumerable<PermissionSet>> GetProfilePermissionSetsAsync(int profileId);
+        Task AssignPermissionSetToProfileAsync(int profileId, int permissionSetId);
+        Task UnassignPermissionSetFromProfileAsync(int profileId, int permissionSetId);
     }
 
     public class PermissionService : IPermissionService
@@ -228,6 +231,29 @@ namespace Application.Services
                     permissionNames.AddRange(ups.PermissionSet.PermissionSetPermissions.Select(psp => psp.Permission.Name));
                 }
 
+                // Get permission sets via user's profile
+                var userProfileId = await _context.Users
+                    .Where(u => u.Id == userId)
+                    .Select(u => u.ProfileId)
+                    .FirstOrDefaultAsync();
+
+                if (userProfileId.HasValue)
+                {
+                    var profilePermissionSets = await _context.ProfilePermissionSets
+                        .Include(pps => pps.PermissionSet)
+                            .ThenInclude(ps => ps.PermissionSetPermissions)
+                                .ThenInclude(psp => psp.Permission)
+                                    .ThenInclude(p => p.PermissionApis)
+                                        .ThenInclude(pa => pa.Api)
+                        .Where(pps => pps.ProfileId == userProfileId.Value)
+                        .ToListAsync();
+
+                    foreach (var pps in profilePermissionSets)
+                    {
+                        permissionNames.AddRange(pps.PermissionSet.PermissionSetPermissions.Select(psp => psp.Permission.Name));
+                    }
+                }
+
                 // If user has System Admin profile, they get all permissions
                 var hasAdminProfile = await _context.Users
                     .Where(u => u.Id == userId)
@@ -290,7 +316,12 @@ namespace Application.Services
                     return true;
                 }
 
-                // 4. Check if user has permission set that contains permission for this API
+                // 4. Check if user has permission set that contains permission for this API (either direct or via profile)
+                var userProfileId = await _context.Users
+                    .Where(u => u.Id == userId)
+                    .Select(u => u.ProfileId)
+                    .FirstOrDefaultAsync();
+
                 var hasPermissionSetAccess = await _context.UserPermissionSets
                     .Include(ups => ups.PermissionSet)
                         .ThenInclude(ps => ps.PermissionSetPermissions)
@@ -299,6 +330,19 @@ namespace Application.Services
                     .AnyAsync(ups => ups.UserId == userId && 
                                      ups.PermissionSet.PermissionSetPermissions.Any(psp => 
                                          psp.Permission.PermissionApis.Any(pa => pa.ApiId == api.Id)));
+
+                if (!hasPermissionSetAccess && userProfileId.HasValue)
+                {
+                    hasPermissionSetAccess = await _context.ProfilePermissionSets
+                        .Include(pps => pps.PermissionSet)
+                            .ThenInclude(ps => ps.PermissionSetPermissions)
+                                .ThenInclude(psp => psp.Permission)
+                                    .ThenInclude(p => p.PermissionApis)
+                        .AnyAsync(pps => pps.ProfileId == userProfileId.Value &&
+                                         pps.PermissionSet.PermissionSetPermissions.Any(psp =>
+                                             psp.Permission.PermissionApis.Any(pa => pa.ApiId == api.Id)));
+                }
+
                 if (hasPermissionSetAccess)
                 {
                     return true;
@@ -392,7 +436,11 @@ namespace Application.Services
 
         public async Task<IEnumerable<Profile>> GetAllProfilesAsync()
         {
-            return await _context.Profiles.ToListAsync();
+            return await _context.Profiles
+                .Include(p => p.ProfilePermissionSets)
+                    .ThenInclude(pps => pps.PermissionSet)
+                .Include(p => p.Users)
+                .ToListAsync();
         }
 
         public async Task<Profile> CreateProfileAsync(string name, string description, bool isSystemAdmin)
@@ -400,6 +448,7 @@ namespace Application.Services
             var profile = new Profile { Name = name, Description = description, IsSystemAdmin = isSystemAdmin };
             _context.Profiles.Add(profile);
             await _context.SaveChangesAsync();
+            InvalidatePermissionCache();
             return profile;
         }
 
@@ -412,6 +461,7 @@ namespace Application.Services
             profile.Description = description;
             profile.IsSystemAdmin = isSystemAdmin;
             await _context.SaveChangesAsync();
+            InvalidatePermissionCache();
             return profile;
         }
 
@@ -422,6 +472,7 @@ namespace Application.Services
             {
                 _context.Profiles.Remove(profile);
                 await _context.SaveChangesAsync();
+                InvalidatePermissionCache();
             }
         }
 
@@ -433,13 +484,13 @@ namespace Application.Services
             if (user != null)
             {
                 user.ProfileId = profileId;
-
             }
             if (emp != null)
             {
                 emp.ProfileId = profileId;
             }
             await _context.SaveChangesAsync();
+            InvalidatePermissionCache();
         }
 
         public async Task<Profile?> GetUserProfileAsync(string userId)
@@ -450,9 +501,48 @@ namespace Application.Services
             var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == Uid);
             if (user?.ProfileId != null)
             {
-                return await _context.Profiles.FirstOrDefaultAsync(p => p.ProfileId == user.ProfileId);
+                return await _context.Profiles
+                    .Include(p => p.ProfilePermissionSets)
+                        .ThenInclude(pps => pps.PermissionSet)
+                    .FirstOrDefaultAsync(p => p.ProfileId == user.ProfileId);
             }
             return null;
+        }
+
+        public async Task<IEnumerable<PermissionSet>> GetProfilePermissionSetsAsync(int profileId)
+        {
+            return await _context.ProfilePermissionSets
+                .Include(pps => pps.PermissionSet)
+                .Where(pps => pps.ProfileId == profileId)
+                .Select(pps => pps.PermissionSet)
+                .ToListAsync();
+        }
+
+        public async Task AssignPermissionSetToProfileAsync(int profileId, int permissionSetId)
+        {
+            var exists = await _context.ProfilePermissionSets
+                .AnyAsync(pps => pps.ProfileId == profileId && pps.PermissionSetId == permissionSetId);
+            if (exists) return;
+
+            _context.ProfilePermissionSets.Add(new ProfilePermissionSet
+            {
+                ProfileId = profileId,
+                PermissionSetId = permissionSetId
+            });
+            await _context.SaveChangesAsync();
+            InvalidatePermissionCache();
+        }
+
+        public async Task UnassignPermissionSetFromProfileAsync(int profileId, int permissionSetId)
+        {
+            var pps = await _context.ProfilePermissionSets
+                .FirstOrDefaultAsync(x => x.ProfileId == profileId && x.PermissionSetId == permissionSetId);
+            if (pps != null)
+            {
+                _context.ProfilePermissionSets.Remove(pps);
+                await _context.SaveChangesAsync();
+                InvalidatePermissionCache();
+            }
         }
     }
 }

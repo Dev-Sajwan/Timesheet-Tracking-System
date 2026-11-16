@@ -30,7 +30,13 @@ namespace WebAPI.Controllers
                 p.Name,
                 p.Description,
                 p.IsSystemAdmin,
-                UserCount = p.Users.Count
+                UserCount = p.Users.Count,
+                PermissionSets = p.ProfilePermissionSets.Select(pps => new
+                {
+                    pps.PermissionSet.Id,
+                    pps.PermissionSet.Name,
+                    pps.PermissionSet.Description
+                })
             }));
         }
 
@@ -102,6 +108,28 @@ namespace WebAPI.Controllers
             var profile = await _permissionService.GetUserProfileAsync(userId);
             if (profile == null) return NotFound();
             return Ok(new { profile.ProfileId, profile.Name, profile.Description, profile.IsSystemAdmin });
+        }
+
+        // ========== Profile Permission Sets ==========
+        [HttpGet("profiles/{id}/permission-sets")]
+        public async Task<IActionResult> GetProfilePermissionSets(int id)
+        {
+            var sets = await _permissionService.GetProfilePermissionSetsAsync(id);
+            return Ok(sets.Select(s => new { s.Id, s.Name, s.Description }));
+        }
+
+        [HttpPost("profiles/{id}/permission-sets/{permissionSetId}")]
+        public async Task<IActionResult> AssignPermissionSetToProfile(int id, int permissionSetId)
+        {
+            await _permissionService.AssignPermissionSetToProfileAsync(id, permissionSetId);
+            return Ok(new { Message = "Permission set assigned to profile successfully" });
+        }
+
+        [HttpDelete("profiles/{id}/permission-sets/{permissionSetId}")]
+        public async Task<IActionResult> UnassignPermissionSetFromProfile(int id, int permissionSetId)
+        {
+            await _permissionService.UnassignPermissionSetFromProfileAsync(id, permissionSetId);
+            return Ok(new { Message = "Permission set unassigned from profile successfully" });
         }
     }
 }

@@ -219,6 +219,7 @@ namespace WebAPI.Controllers
 
         // ========== Roles ==========
         [HttpGet("roles")]
+        [PermissionAuthorize("/api/admin/roles", "GET")]
         public async Task<IActionResult> GetRoles()
         {
             var roles = await _roleManager.Roles.Select(r => new { id = r.Id, name = r.Name }).ToListAsync();

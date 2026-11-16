@@ -366,7 +366,7 @@ namespace WebAPI.Controllers
             }
         }
 
-        [Authorize]
+        [Authorize(Roles = "Admin,L1")]
         [HttpPut("{id}/roles")]
         public async Task<IActionResult> AssignRole(string id, [FromBody] AssignRoleRequestDto request)
         {
@@ -414,7 +414,7 @@ namespace WebAPI.Controllers
         }
 
         // Admin: Reset employee password
-        [Authorize]
+        [Authorize(Roles = "Admin,L1")]
         [HttpPost("{id}/reset-password")]
         public async Task<IActionResult> ResetPassword(string id, [FromBody] ResetPasswordDto? dto)
         {

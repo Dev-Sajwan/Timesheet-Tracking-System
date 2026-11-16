@@ -1,10 +1,24 @@
 import React, { useState, useEffect } from "react";
-import { getProfiles, createProfile, updateProfile, deleteProfile, getUsers, assignProfileToUser } from "../Services/Api";
+import { 
+  getProfiles, 
+  createProfile, 
+  updateProfile, 
+  deleteProfile, 
+  getUsers, 
+  assignProfileToUser,
+  getPermissionSets,
+  getProfilePermissionSets,
+  assignPermissionSetToProfile,
+  unassignPermissionSetFromProfile
+} from "../Services/Api";
 import { designSystem, globalStyles } from "../styles/designSystem";
 
 export default function ProfilesSection() {
   const [profiles, setProfiles] = useState([]);
   const [users, setUsers] = useState([]);
+  const [allPermissionSets, setAllPermissionSets] = useState([]);
+  const [profilePermissionSets, setProfilePermissionSets] = useState([]);
+  const [selectedSetToAssign, setSelectedSetToAssign] = useState("");
   const [activeTab, setActiveTab] = useState("profiles"); // 'profiles' | 'assignment'
   const [selectedProfile, setSelectedProfile] = useState(null);
   const [isEditing, setIsEditing] = useState(false);
@@ -27,16 +41,69 @@ export default function ProfilesSection() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [profilesRes, usersRes] = await Promise.all([
+      const [profilesRes, usersRes, setsRes] = await Promise.all([
         getProfiles(),
-        getUsers()
+        getUsers(),
+        getPermissionSets().catch(() => ({ data: [] }))
       ]);
       setProfiles(profilesRes.data);
       setUsers(usersRes.data);
+      setAllPermissionSets(setsRes.data || []);
     } catch (e) {
       setError("Failed to load profiles data: " + (e.response?.data?.message || e.message));
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadProfilePermissionSets = async (profileId) => {
+    try {
+      const res = await getProfilePermissionSets(profileId);
+      setProfilePermissionSets(res.data || []);
+    } catch (e) {
+      console.error("Failed to load profile permission sets", e);
+      setProfilePermissionSets([]);
+    }
+  };
+
+  const handleSelectProfile = (p) => {
+    setSelectedProfile(p);
+    setProfileName(p.name);
+    setProfileDescription(p.description || "");
+    setIsEditing(false);
+    clearMessages();
+    const pid = p.profileId || p.id;
+    if (pid) {
+      loadProfilePermissionSets(pid);
+    }
+  };
+
+  const handleAssignPermissionSet = async () => {
+    if (!selectedProfile || !selectedSetToAssign) return;
+    const pid = selectedProfile.profileId || selectedProfile.id;
+    clearMessages();
+    try {
+      await assignPermissionSetToProfile(pid, selectedSetToAssign);
+      setSuccess("Permission set assigned to profile successfully");
+      setSelectedSetToAssign("");
+      loadProfilePermissionSets(pid);
+      loadData();
+    } catch (e) {
+      setError("Failed to assign permission set: " + (e.response?.data?.message || e.message));
+    }
+  };
+
+  const handleUnassignPermissionSet = async (setId) => {
+    if (!selectedProfile) return;
+    const pid = selectedProfile.profileId || selectedProfile.id;
+    clearMessages();
+    try {
+      await unassignPermissionSetFromProfile(pid, setId);
+      setSuccess("Permission set unassigned from profile successfully");
+      loadProfilePermissionSets(pid);
+      loadData();
+    } catch (e) {
+      setError("Failed to unassign permission set: " + (e.response?.data?.message || e.message));
     }
   };
 
@@ -239,13 +306,7 @@ export default function ProfilesSection() {
                         <div style={{ display: "flex", gap: designSystem.spacing.xs }}>
                           <button
                             style={{ ...globalStyles.button.secondary, fontSize: "12px", padding: "4px 8px" }}
-                            onClick={() => {
-                              setSelectedProfile(p);
-                              setProfileName(p.name);
-                              setProfileDescription(p.description || "");
-                              setIsEditing(false);
-                              clearMessages();
-                            }}
+                            onClick={() => handleSelectProfile(p)}
                           >
                             View
                           </button>
@@ -254,11 +315,8 @@ export default function ProfilesSection() {
                               <button
                                 style={{ ...globalStyles.button.secondary, fontSize: "12px", padding: "4px 8px" }}
                                 onClick={() => {
-                                  setSelectedProfile(p);
-                                  setProfileName(p.name);
-                                  setProfileDescription(p.description || "");
+                                  handleSelectProfile(p);
                                   setIsEditing(true);
-                                  clearMessages();
                                 }}
                               >
                                 Edit
@@ -358,34 +416,99 @@ export default function ProfilesSection() {
           </div>
 
           {!isCreating && selectedProfile && (
-            <div style={{ marginTop: designSystem.spacing.lg }}>
-              <h4 style={{ ...designSystem.typography.h3, marginBottom: designSystem.spacing.sm }}>Users Assigned to this Profile</h4>
-              <table style={{ ...globalStyles.table, width: "100%" }}>
-                <thead>
-                  <tr>
-                    <th style={globalStyles.tableHeader}>User Name</th>
-                    <th style={globalStyles.tableHeader}>Email</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {users
-                    .filter(u => u.profileId === (selectedProfile.profileId || selectedProfile.id))
-                    .map(u => (
-                      <tr key={u.id} style={globalStyles.tableRow}>
-                        <td style={globalStyles.tableCell}><strong>{u.fullName || u.userName}</strong></td>
-                        <td style={globalStyles.tableCell}>{u.email}</td>
-                      </tr>
-                    ))}
-                  {users.filter(u => u.profileId === (selectedProfile.profileId || selectedProfile.id)).length === 0 && (
+            <>
+              <div style={{ marginTop: designSystem.spacing.lg }}>
+                <h4 style={{ ...designSystem.typography.h3, marginBottom: designSystem.spacing.sm }}>Permission Sets Assigned to this Profile</h4>
+                
+                {/* Assign permission set to profile */}
+                <div style={{ display: "flex", gap: designSystem.spacing.sm, marginBottom: designSystem.spacing.md, alignItems: "center" }}>
+                  <select
+                    value={selectedSetToAssign}
+                    onChange={(e) => setSelectedSetToAssign(e.target.value)}
+                    style={{ ...globalStyles.input, maxWidth: "300px" }}
+                  >
+                    <option value="">-- Select Permission Set to Assign --</option>
+                    {allPermissionSets
+                      .filter(s => !profilePermissionSets.some(pps => (pps.id || pps.permissionSetId) === s.id))
+                      .map(s => (
+                        <option key={s.id} value={s.id}>{s.name}</option>
+                      ))}
+                  </select>
+                  <button
+                    style={globalStyles.button.primary}
+                    onClick={handleAssignPermissionSet}
+                    disabled={!selectedSetToAssign}
+                  >
+                    Assign Permission Set
+                  </button>
+                </div>
+
+                <table style={{ ...globalStyles.table, width: "100%" }}>
+                  <thead>
                     <tr>
-                      <td colSpan={2} style={{ ...globalStyles.tableCell, textAlign: "center", color: designSystem.colors.textSecondary }}>
-                        No users assigned to this profile
-                      </td>
+                      <th style={globalStyles.tableHeader}>Permission Set Name</th>
+                      <th style={globalStyles.tableHeader}>Description</th>
+                      <th style={{ ...globalStyles.tableHeader, width: "120px" }}>Action</th>
                     </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {profilePermissionSets.map(s => {
+                      const setId = s.id || s.permissionSetId;
+                      return (
+                        <tr key={setId} style={globalStyles.tableRow}>
+                          <td style={globalStyles.tableCell}><strong>{s.name}</strong></td>
+                          <td style={globalStyles.tableCell}>{s.description || "—"}</td>
+                          <td style={globalStyles.tableCell}>
+                            <button
+                              style={{ ...globalStyles.button.danger, fontSize: "12px", padding: "4px 8px" }}
+                              onClick={() => handleUnassignPermissionSet(setId)}
+                            >
+                              Remove
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {profilePermissionSets.length === 0 && (
+                      <tr>
+                        <td colSpan={3} style={{ ...globalStyles.tableCell, textAlign: "center", color: designSystem.colors.textSecondary }}>
+                          No permission sets assigned to this profile. Users with this profile will only have their direct permissions.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <div style={{ marginTop: designSystem.spacing.lg }}>
+                <h4 style={{ ...designSystem.typography.h3, marginBottom: designSystem.spacing.sm }}>Users Assigned to this Profile</h4>
+                <table style={{ ...globalStyles.table, width: "100%" }}>
+                  <thead>
+                    <tr>
+                      <th style={globalStyles.tableHeader}>User Name</th>
+                      <th style={globalStyles.tableHeader}>Email</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {users
+                      .filter(u => u.profileId === (selectedProfile.profileId || selectedProfile.id))
+                      .map(u => (
+                        <tr key={u.id} style={globalStyles.tableRow}>
+                          <td style={globalStyles.tableCell}><strong>{u.fullName || u.name}</strong></td>
+                          <td style={globalStyles.tableCell}>{u.email}</td>
+                        </tr>
+                      ))}
+                    {users.filter(u => u.profileId === (selectedProfile.profileId || selectedProfile.id)).length === 0 && (
+                      <tr>
+                        <td colSpan={2} style={{ ...globalStyles.tableCell, textAlign: "center", color: designSystem.colors.textSecondary }}>
+                          No users assigned to this profile
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </div>
       )}

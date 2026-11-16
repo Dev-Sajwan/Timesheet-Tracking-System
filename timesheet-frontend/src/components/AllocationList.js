@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useMemo } from "react";
+import { jwtDecode } from "jwt-decode";
   import {
     getAllocations,
     addAllocation,
@@ -22,6 +23,7 @@ const formatDate = (value) => {
 
 export default function AllocationList() {
   const [allocations, setAllocations] = useState([]);
+  const [canManageAllocations, setCanManageAllocations] = useState(false);
   const [employees, setEmployees] = useState([]);
   const [projects, setProjects] = useState([]);
   const [clients, setClients] = useState([]);
@@ -80,7 +82,41 @@ export default function AllocationList() {
       setLoading(false);
     };
     loadAll();
+    checkAllocationPermissions();
   }, []);
+
+  const checkAllocationPermissions = () => {
+    const rawPerms = localStorage.getItem("permissions");
+    let perms = [];
+    try {
+      const parsed = JSON.parse(rawPerms);
+      if (Array.isArray(parsed)) perms = parsed;
+      else if (parsed?.permissions) perms = parsed.permissions;
+      if (parsed?.apis && parsed.apis.some(a => a.includes("/api/allocations"))) {
+        setCanManageAllocations(true);
+        return;
+      }
+    } catch (e) {
+      perms = [];
+    }
+    const hasPerm = perms.some(p => typeof p === "string" && (p.toLowerCase().includes("allocation") || p.toLowerCase().includes("admin")));
+    if (hasPerm) {
+      setCanManageAllocations(true);
+      return;
+    }
+    const token = localStorage.getItem("token");
+    if (token) {
+      try {
+        const decoded = jwtDecode(token);
+        const roles = decoded["http://schemas.microsoft.com/ws/2008/06/identity/claims/role"] || [];
+        const rolesArray = Array.isArray(roles) ? roles : [roles];
+        const isSysAdmin = decoded.isSystemAdmin === true || decoded.isSystemAdmin === "true";
+        setCanManageAllocations(isSysAdmin || rolesArray.includes("Admin") || rolesArray.includes("L1") || rolesArray.includes("L2"));
+      } catch (e) {
+        setCanManageAllocations(false);
+      }
+    }
+  };
 
   const loadClients = async () => {
     try {
@@ -211,6 +247,9 @@ export default function AllocationList() {
     return client?.clientName || "";
   };
 
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 8;
+
   const filteredAllocations = allocations.filter((alloc) => {
     const employee = getEmployee(alloc.employeeId);
     const project = getProject(alloc.projectId);
@@ -225,9 +264,9 @@ export default function AllocationList() {
       return true;
     }
 
-    const employeeName = employee?.name || "";
+    const employeeName = alloc.employeeName || employee?.name || "";
     const employeeEmail = employee?.email || "";
-    const projectName = project?.projectName || "";
+    const projectName = alloc.projectName || project?.projectName || "";
 
     return (
       employeeName.toLowerCase().includes(search) ||
@@ -236,6 +275,18 @@ export default function AllocationList() {
       clientName.toLowerCase().includes(search)
     );
   });
+
+  const totalPages = Math.ceil(filteredAllocations.length / itemsPerPage) || 1;
+  const paginatedAllocations = useMemo(() => {
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    return filteredAllocations.slice(startIndex, startIndex + itemsPerPage);
+  }, [filteredAllocations, currentPage]);
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(1);
+    }
+  }, [totalPages, currentPage]);
 
   const labelStyle = {
     display: "block",
@@ -294,12 +345,14 @@ export default function AllocationList() {
             Project Allocations
           </h2>
         </div>
-        <Button
-          variant="primary"
-          onClick={() => setShowAllocationModal(true)}
-        >
-          + Allocate Employee
-        </Button>
+        {canManageAllocations && (
+          <Button
+            variant="primary"
+            onClick={() => setShowAllocationModal(true)}
+          >
+            + Allocate Employee
+          </Button>
+        )}
       </div>
 
       {selectedEmployeeFilter && (
@@ -326,71 +379,102 @@ export default function AllocationList() {
       {loading ? (
         <p style={{ color: designSystem.colors.textSecondary }}>Loading allocations...</p>
       ) : (
-        <div style={globalStyles.tableWrapper}>
-          <table style={globalStyles.table}>
-            <thead>
-              <tr style={globalStyles.tableHeader}>
-                <th style={globalStyles.tableheadercell}>Employee Name</th>
-                <th style={globalStyles.tableheadercell}>Project Name</th>
-                <th style={globalStyles.tableheadercell}>Client</th>
-                <th style={globalStyles.tableheadercell}>Allocation %</th>
-                <th style={globalStyles.tableheadercell}>Start Date</th>
-                <th style={globalStyles.tableheadercell}>End Date</th>
-                <th style={{ ...globalStyles.tableheadercell, textAlign: "center" }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredAllocations.map((alloc) => {
-                const employee = getEmployee(alloc.employeeId);
-                const project = getProject(alloc.projectId);
-                const clientName = getClientName(project);
+        <>
+          <div style={globalStyles.tableWrapper}>
+            <table style={globalStyles.table}>
+              <thead>
+                <tr style={globalStyles.tableHeader}>
+                  <th style={globalStyles.tableheadercell}>Employee Name</th>
+                  <th style={globalStyles.tableheadercell}>Project Name</th>
+                  <th style={globalStyles.tableheadercell}>Client</th>
+                  <th style={globalStyles.tableheadercell}>Allocation %</th>
+                  <th style={globalStyles.tableheadercell}>Start Date</th>
+                  <th style={globalStyles.tableheadercell}>End Date</th>
+                  <th style={{ ...globalStyles.tableheadercell, textAlign: "center" }}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {paginatedAllocations.map((alloc) => {
+                  const employee = getEmployee(alloc.employeeId);
+                  const project = getProject(alloc.projectId);
+                  const clientName = getClientName(project);
 
-                return (
-                  <tr key={alloc.allocationId} style={globalStyles.tableRowEven}>
-                    <td style={globalStyles.tableCell}>
-                      {employee ? employee.name : alloc.employeeId}
-                    </td>
-                    <td style={globalStyles.tableCell}>
-                      {project ? project.projectName : alloc.projectId}
-                    </td>
-                    <td style={globalStyles.tableCell}>{clientName}</td>
-                    <td style={globalStyles.tableCell}>{alloc.allocationPercent}%</td>
-                    <td style={globalStyles.tableCell}>{formatDate(alloc.startDate)}</td>
-                    <td style={globalStyles.tableCell}>
-                      {formatDate(alloc.endDate) || "Ongoing"}
-                    </td>
-                    <td style={{ ...globalStyles.tableCell, textAlign: "center" }}>
-                      <Button
-                        variant="secondary"
-                        size="small"
-                        onClick={() => handleDelete(alloc.allocationId)}
-                        style={{ color: designSystem.colors.error }}
-                      >
-                        Delete
-                      </Button>
+                  return (
+                    <tr key={alloc.allocationId} style={globalStyles.tableRowEven}>
+                      <td style={globalStyles.tableCell}>
+                        {alloc.employeeName || (employee ? employee.name : alloc.employeeId)}
+                      </td>
+                      <td style={globalStyles.tableCell}>
+                        {alloc.projectName || (project ? project.projectName : alloc.projectId)}
+                      </td>
+                      <td style={globalStyles.tableCell}>{clientName}</td>
+                      <td style={globalStyles.tableCell}>{alloc.allocationPercent}%</td>
+                      <td style={globalStyles.tableCell}>{formatDate(alloc.startDate)}</td>
+                      <td style={globalStyles.tableCell}>
+                        {formatDate(alloc.endDate) || "Ongoing"}
+                      </td>
+                      <td style={{ ...globalStyles.tableCell, textAlign: "center" }}>
+                        {canManageAllocations && (
+                          <Button
+                            variant="secondary"
+                            size="small"
+                            onClick={() => handleDelete(alloc.allocationId)}
+                            style={{ color: designSystem.colors.error }}
+                          >
+                            Delete
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+                {filteredAllocations.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan="7"
+                      style={{
+                        ...globalStyles.tableCell,
+                        textAlign: "center",
+                        color: designSystem.colors.textSecondary,
+                        padding: designSystem.spacing.lg
+                      }}
+                    >
+                      No allocations found.
                     </td>
                   </tr>
-                );
-              })}
-              {filteredAllocations.length === 0 && (
-                <tr>
-                  <td
-                    colSpan="7"
-                    style={{
-                      ...globalStyles.tableCell,
-                      textAlign: "center",
-                      color: designSystem.colors.textSecondary,
-                      padding: designSystem.spacing.lg
-                    }}
-                  >
-                    No allocations found.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {totalPages > 1 && (
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: designSystem.spacing.md, padding: `0 ${designSystem.spacing.sm}` }}>
+              <span style={{ fontSize: "14px", color: designSystem.colors.textSecondary }}>
+                Page {currentPage} of {totalPages}
+              </span>
+              <div style={{ display: "flex", gap: designSystem.spacing.xs }}>
+                <Button
+                  variant="secondary"
+                  size="small"
+                  onClick={() => setCurrentPage(p => Math.max(p - 1, 1))}
+                  disabled={currentPage === 1}
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="small"
+                  onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))}
+                  disabled={currentPage === totalPages}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
+        </>
       )}
+      
 
       {/* Modal for adding allocation */}
       {showAllocationModal && (

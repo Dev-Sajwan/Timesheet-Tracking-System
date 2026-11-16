@@ -170,12 +170,12 @@ namespace WebAPI.Controllers
                 };
 
                 var employee = await _employeeRepository.GetByUserIdAsync(user.Id);
-                if(employee.Status != "Active")
-                {
-                    return Unauthorized(new { Message = "Your user are inactive. Kindly contact with the authorize person to active your credential for login." });
-                }
                 if (employee != null)
                 {
+                    if (employee.Status != "Active")
+                    {
+                        return Unauthorized(new { Message = "Your user are inactive. Kindly contact with the authorize person to active your credential for login." });
+                    }
                     authClaims.Add(new Claim("employeeId", employee.Id));
                     authClaims.Add(new Claim("fullName", employee.Name));
                     
