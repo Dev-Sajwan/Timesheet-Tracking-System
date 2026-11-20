@@ -12,4 +12,7 @@
 
 
 **/WebAPI/appsettings.json
-**/WebAPI/appsettings.Development.json
+/publish/
+/publish_new/
+/publish_final/
+/Project_Documentation/

@@ -18,12 +18,25 @@ using System.Text;
 using WebAPI.Middleware;
 using Microsoft.Extensions.Logging;
 
-var builder = WebApplication.CreateBuilder(args);
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+    Args = args,
+    WebRootPath = AppContext.BaseDirectory
+});
 
 // Ensure appsettings files take priority over any externally injected configuration
 //// (e.g., Visual Studio Connected Services / ChainedConfigurationProvider)
+builder.Configuration.SetBasePath(AppContext.BaseDirectory);
 builder.Configuration.AddJsonFile("appsettings.json", optional: false, reloadOnChange: true);
 builder.Configuration.AddJsonFile($"appsettings.{builder.Environment.EnvironmentName}.json", optional: true, reloadOnChange: true);
+
+// If running standalone (outside IIS) and no explicit URL is passed, default to port 5060
+var defaultUrls = builder.Configuration["Urls"] ?? "http://localhost:5060";
+if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ASPNETCORE_URLS")) &&
+    !args.Any(a => a.StartsWith("--urls", StringComparison.OrdinalIgnoreCase)))
+{
+    builder.WebHost.UseUrls(defaultUrls);
+}
 
 // Add services
 
@@ -96,6 +109,7 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
     c.SwaggerDoc("v1", new OpenApiInfo { Title = "Timesheet API", Version = "v1" });
+    c.ResolveConflictingActions(apiDescriptions => apiDescriptions.First());
     c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
         Description = "JWT Authorization header using the Bearer scheme",
@@ -132,8 +146,8 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("AllowReactApp",
-        policy => policy.WithOrigins("http://localhost:3000")
+    options.AddPolicy("AllowAll",
+        policy => policy.AllowAnyOrigin()
                         .AllowAnyHeader()
                         .AllowAnyMethod());
 });
@@ -197,23 +211,46 @@ app.UseMiddleware<GlobalExceptionMiddleware>();
 using (var scope = app.Services.CreateScope())
 {
     var _context = scope.ServiceProvider.GetRequiredService<TimesheetDbContext>();
-    // Ensure database is created
-    _context.Database.EnsureCreated();
+    // Database migration handled or skipped if permissions restricted
+    // _context.Database.Migrate();
 }
 
 
 
-app.UseCors("AllowReactApp");
+app.UseCors("AllowAll");
+
+// Redirect /swagger and /swagger/ cleanly to /swagger/index.html (avoiding 301 loops or 404s)
+app.Use(async (context, next) =>
+{
+    var path = context.Request.Path.Value;
+    if (string.Equals(path, "/swagger", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(path, "/swagger/", StringComparison.OrdinalIgnoreCase))
+    {
+        context.Response.Redirect("/swagger/index.html", permanent: false);
+        return;
+    }
+    await next();
+});
 
 // Middleware
-if (app.Environment.IsDevelopment())
+// if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
-    app.UseSwaggerUI();
+    app.UseSwaggerUI(c =>
+    {
+        c.SwaggerEndpoint("/swagger/v1/swagger.json", "Timesheet API v1");
+        c.RoutePrefix = "swagger";
+    });
 }
+
+app.UseDefaultFiles();
+app.UseStaticFiles();
 
 app.UseAuthentication();
 app.UseAuthorization();
+
 app.MapControllers();
+
+app.MapFallbackToFile("{*path:regex(^(?!(api|swagger)).*$):nonfile}", "index.html");
 
 app.Run();

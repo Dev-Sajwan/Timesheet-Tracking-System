@@ -720,19 +720,53 @@ const LeaveManagement = () => {
 
       {/* Holidays Tab */}
       {activeTab === "holidays" && (
-        <div>
-          <h3 style={{ marginBottom: designSystem.spacing.md }}>Company Holidays</h3>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: designSystem.spacing.md }}>
-            {holidays.map((h) => (
-              <div key={h.holidayId} style={{ background: designSystem.colors.surface, border: `1px solid ${designSystem.colors.divider}`, borderRadius: designSystem.radius.md, padding: designSystem.spacing.md, boxShadow: designSystem.shadows.elevation4 }}>
-                <h4 style={{ color: designSystem.colors.primary, margin: "0 0 6px 0" }}>{h.description}</h4>
-                <p style={{ margin: 0, color: designSystem.colors.textSecondary }}>Date: {h.date?.split("T")[0]}</p>
+      <div>
+        <h3 style={{ marginBottom: designSystem.spacing.md }}>
+          Company Holidays
+        </h3>
+
+        <div style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
+          gap: designSystem.spacing.md
+        }}>
+          {[...holidays]
+            .sort((a, b) => new Date(a.date) - new Date(b.date))
+            .map((h) => (
+              <div
+                key={h.holidayId}
+                style={{
+                  background: designSystem.colors.surface,
+                  border: `1px solid ${designSystem.colors.divider}`,
+                  borderRadius: designSystem.radius.md,
+                  padding: designSystem.spacing.md,
+                  boxShadow: designSystem.shadows.elevation4
+                }}
+              >
+                <h4 style={{
+                  color: designSystem.colors.primary,
+                  margin: "0 0 6px 0"
+                }}>
+                  {h.description}
+                </h4>
+
+                <p style={{
+                  margin: 0,
+                  color: designSystem.colors.textSecondary
+                }}>
+                  Date: {h.date?.split("T")[0]}
+                </p>
               </div>
             ))}
-            {holidays.length === 0 && <p style={{ color: designSystem.colors.textSecondary }}>No holidays configured.</p>}
-          </div>
+
+          {holidays.length === 0 && (
+            <p style={{ color: designSystem.colors.textSecondary }}>
+              No holidays configured.
+            </p>
+          )}
         </div>
-      )}
+      </div>
+    )}
     </div>
   );
 };

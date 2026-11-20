@@ -55,9 +55,7 @@ namespace WebAPI.Middleware
             {
                 StatusCode = context.Response.StatusCode,
                 Message = message,
-                Details = context.RequestServices.GetRequiredService<IWebHostEnvironment>().IsDevelopment() 
-                    ? exception.ToString() 
-                    : null
+                Details = exception.ToString()
             };
 
             await context.Response.WriteAsync(JsonSerializer.Serialize(response, new JsonSerializerOptions
