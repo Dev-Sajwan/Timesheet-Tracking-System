@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from "react";
-import { getEmployees, addEmployee, updateEmployee, assignEmployeeRole, resetEmployeePassword, forgotPassword, getRoles } from "../Services/Api";
+import { getEmployees, addEmployee, updateEmployee, assignEmployeeRole, resetEmployeePassword, forgotPassword, getRoles, uploadBulkEmployees } from "../Services/Api";
 import { jwtDecode } from "jwt-decode";
 import { designSystem, globalStyles } from "../styles/designSystem";
 import Modal from "./Modal";
@@ -7,13 +7,6 @@ import ErrorModal from "./ErrorModal";
 import Button from "./Button";
 import Employee360View from "./Employee360View";
 import * as XLSX from "xlsx";
-import axios from "axios";
-
-export const uploadBulkEmployees = (data) => {
-    const token = localStorage.getItem("token");
-    const baseUrl = process.env.REACT_APP_API_BASE_URL || "http://localhost:5162/api";
-    return axios.post(`${baseUrl}/employees/bulk`, data, { headers: { Authorization: `Bearer ${token}` } });
-};
 
 export default function EmployeeList() {
   const [employees, setEmployees] = useState([]);
@@ -196,11 +189,13 @@ export default function EmployeeList() {
           const headers = data[0];
           setBulkHeaders(headers);
           
-          let initialMapping = { Name: "", Email: "", Department: "" };
+          let initialMapping = { Name: "", Email: "", Department: "", EmpCode: "" };
           headers.forEach(h => {
-              if(h.toLowerCase().includes("name")) initialMapping.Name = h;
-              if(h.toLowerCase().includes("email")) initialMapping.Email = h;
-              if(h.toLowerCase().includes("dept") || h.toLowerCase().includes("department")) initialMapping.Department = h;
+              const lower = h.toLowerCase();
+              if(lower.includes("name")) initialMapping.Name = h;
+              if(lower.includes("email")) initialMapping.Email = h;
+              if(lower.includes("dept") || lower.includes("department")) initialMapping.Department = h;
+              if(lower.includes("code") || lower.includes("empcode")) initialMapping.EmpCode = h;
           });
           setColumnMapping(initialMapping);
 
@@ -228,6 +223,7 @@ export default function EmployeeList() {
         const name = row[columnMapping.Name];
         const email = row[columnMapping.Email];
         const department = row[columnMapping.Department] || "";
+        const empCode = columnMapping.EmpCode ? row[columnMapping.EmpCode] : undefined;
         
         if (!name || !email) {
             errorLog.push({
@@ -242,6 +238,7 @@ export default function EmployeeList() {
                 name: name,
                 email: email,
                 department: department,
+                empCode: empCode ? String(empCode).trim() : undefined,
                 status: "Active"
             });
         }

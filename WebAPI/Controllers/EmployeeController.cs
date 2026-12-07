@@ -123,13 +123,40 @@ namespace WebAPI.Controllers
 
             var createdEmployees = new List<EmployeeDto>();
 
+            // Load all existing employee codes and calculate next sequence to guarantee uniqueness
+            var allEmployees = await _employeeService.GetAllAsync();
+            var usedCodes = new HashSet<string>(
+                allEmployees.Where(e => !string.IsNullOrWhiteSpace(e.EmpCode)).Select(e => e.EmpCode!.Trim().ToUpper()),
+                StringComparer.OrdinalIgnoreCase
+            );
+
+            int nextSeq = 1000;
+            foreach (var code in usedCodes)
+            {
+                var match = System.Text.RegularExpressions.Regex.Match(code, @"\d+");
+                if (match.Success && int.TryParse(match.Value, out int val) && val >= nextSeq)
+                {
+                    nextSeq = val + 1;
+                }
+            }
+
             foreach(var employeeDto in employeeDtos)
             {
+                if (string.IsNullOrWhiteSpace(employeeDto.Email))
+                    continue;
+
+                // Check if user already exists
+                var existingUser = await _userManager.FindByEmailAsync(employeeDto.Email.Trim());
+                if (existingUser != null)
+                {
+                    _logger.LogWarning("Skipping bulk upload for existing email: {Email}", employeeDto.Email);
+                    continue;
+                }
+
                 var user = new ApplicationUser
                 {
-                    UserName = employeeDto.Email.Split('@')[0] + Guid.NewGuid().ToString().Substring(0,4),
-
-                    Email = employeeDto.Email,
+                    UserName = employeeDto.Email.Trim(),
+                    Email = employeeDto.Email.Trim(),
                     FullName = employeeDto.Name,
                     EmailConfirmed = true
                 };
@@ -137,22 +164,75 @@ namespace WebAPI.Controllers
                 var result = await _userManager.CreateAsync(user, "TempPass123!");
                 if (!result.Succeeded)
                 {
+                    _logger.LogWarning("Failed to create Identity user for {Email}: {Errors}", employeeDto.Email, string.Join(", ", result.Errors.Select(e => e.Description)));
                     continue; // skip failed
                 }
+
+                await _userManager.AddToRoleAsync(user, "L4");
+
+                // Determine unique EmpCode
+                string empCode;
+                if (!string.IsNullOrWhiteSpace(employeeDto.EmpCode))
+                {
+                    var requested = employeeDto.EmpCode.Trim().ToUpper();
+                    if (!usedCodes.Contains(requested))
+                    {
+                        empCode = requested;
+                    }
+                    else
+                    {
+                        int suffix = 1;
+                        while (usedCodes.Contains($"{requested}-{suffix}"))
+                        {
+                            suffix++;
+                        }
+                        empCode = $"{requested}-{suffix}";
+                    }
+                }
+                else
+                {
+                    while (usedCodes.Contains($"EMP-{nextSeq:D4}"))
+                    {
+                        nextSeq++;
+                    }
+                    empCode = $"EMP-{nextSeq:D4}";
+                    nextSeq++;
+                }
+                usedCodes.Add(empCode);
 
                 var empEntity = new Employee
                 {
                     Id = Guid.NewGuid().ToString(),
-                    EmpCode = string.IsNullOrWhiteSpace(employeeDto.EmpCode.ToUpper()) ? "EMP-" + new Random().Next(1000, 9999) : employeeDto.EmpCode.Trim().ToUpper(),
+                    EmpCode = empCode,
                     Name = employeeDto.Name,
-                    Email = employeeDto.Email,
+                    Email = employeeDto.Email.Trim(),
                     Department = employeeDto.Department ?? "",
                     Status = "Active",
                     UserId = user.Id
                 };
 
-                await _employeeService.AddAsync(empEntity);
+                try
+                {
+                    await _employeeService.AddAsync(empEntity);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Failed to insert employee record for {Email}, rolling back Identity user", employeeDto.Email);
+                    await _userManager.DeleteAsync(user);
+                    continue;
+                }
+
+                try
+                {
+                    await _leaveRecordService.InitializeEmployeeLeaveBalancesAsync(empEntity.Id, DateTime.UtcNow.Year);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Failed to initialize default leave balances for bulk employee {EmployeeId}", empEntity.Id);
+                }
+
                 employeeDto.Id = empEntity.Id;
+                employeeDto.EmpCode = empCode;
                 createdEmployees.Add(employeeDto);
             }
 
@@ -220,13 +300,39 @@ namespace WebAPI.Controllers
                     return BadRequest(new { Message = "Failed to assign role", Errors = roleResult.Errors });
                 }
 
-                
+                string empCode;
+                if (!string.IsNullOrWhiteSpace(dto.EmpCode))
+                {
+                    empCode = dto.EmpCode.Trim().ToUpper();
+                }
+                else
+                {
+                    var allEmployees = await _employeeService.GetAllAsync();
+                    var usedCodes = new HashSet<string>(
+                        allEmployees.Where(e => !string.IsNullOrWhiteSpace(e.EmpCode)).Select(e => e.EmpCode!.Trim().ToUpper()),
+                        StringComparer.OrdinalIgnoreCase
+                    );
+                    int nextSeq = 1000;
+                    foreach (var code in usedCodes)
+                    {
+                        var match = System.Text.RegularExpressions.Regex.Match(code, @"\d+");
+                        if (match.Success && int.TryParse(match.Value, out int val) && val >= nextSeq)
+                        {
+                            nextSeq = val + 1;
+                        }
+                    }
+                    while (usedCodes.Contains($"EMP-{nextSeq:D4}"))
+                    {
+                        nextSeq++;
+                    }
+                    empCode = $"EMP-{nextSeq:D4}";
+                }
 
                 // Create Employee record linked to Identity user
                 var employee = new Employee
                 {
                     Id = Guid.NewGuid().ToString(),
-                    EmpCode = string.IsNullOrWhiteSpace(dto.EmpCode.ToUpper()) ? "EMP-" + new Random().Next(1000, 9999) : dto.EmpCode.Trim().ToUpper(),
+                    EmpCode = empCode,
                     Name = dto.Name,
                     Email = dto.Email,
                     Department = dto.Department,
@@ -236,7 +342,16 @@ namespace WebAPI.Controllers
                     ReportingManagerId = string.IsNullOrEmpty(dto.ReportingManagerId) ? null : dto.ReportingManagerId
                 };
 
-                await _employeeService.AddAsync(employee);
+                try
+                {
+                    await _employeeService.AddAsync(employee);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Failed to insert employee record for {Email}, rolling back Identity user", dto.Email);
+                    await _userManager.DeleteAsync(user);
+                    throw;
+                }
 
                 // Auto-initialize default leave balances for current year
                 try

@@ -42,6 +42,7 @@ export const getUserProfile = (id) => api.get(`/profile/users/${id}/profile`);
 export const updateEmployee = (id, data) => api.put(`/employee/${id}`, data);
 export const createEmployee = (data) => api.post('/employee', data);
 export const addEmployee = (data) => api.post('/employee', data);
+export const uploadBulkEmployees = (data) => api.post('/employees/bulk', data);
 export const deleteEmployee = (id) => api.delete(`/employee/${id}`);
 export const resetEmployeePassword = (id, data) => {
   const payload = typeof data === 'string' 
