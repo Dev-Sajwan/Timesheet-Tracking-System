@@ -33,6 +33,7 @@ namespace Application.Services
         Task<Profile> UpdateProfileAsync(int id, string name, string description, bool isSystemAdmin);
         Task DeleteProfileAsync(int id);
         Task AssignProfileToUserAsync(string userId, int? profileId);
+        Task AssignProfileToUsersAsync(int profileId, List<string> userIds);
         Task<Profile?> GetUserProfileAsync(string userId);
         Task<IEnumerable<PermissionSet>> GetProfilePermissionSetsAsync(int profileId);
         Task AssignPermissionSetToProfileAsync(int profileId, int permissionSetId);
@@ -317,10 +318,20 @@ namespace Application.Services
                 }
 
                 // 4. Check if user has permission set that contains permission for this API (either direct or via profile)
+                // Check both ApplicationUser.ProfileId and Employee.ProfileId
                 var userProfileId = await _context.Users
                     .Where(u => u.Id == userId)
                     .Select(u => u.ProfileId)
                     .FirstOrDefaultAsync();
+
+                if (!userProfileId.HasValue)
+                {
+                    var empProfileId = await _context.Employees
+                        .Where(e => e.Id == userId || e.UserId == userId)
+                        .Select(e => e.ProfileId)
+                        .FirstOrDefaultAsync();
+                    if (empProfileId.HasValue) userProfileId = empProfileId;
+                }
 
                 var hasPermissionSetAccess = await _context.UserPermissionSets
                     .Include(ups => ups.PermissionSet)
@@ -476,6 +487,29 @@ namespace Application.Services
             }
         }
 
+        public async Task AssignProfileToUsersAsync(int profileId, List<string> userIds)
+        {
+            var users = await _context.Users.Where(u => userIds.Contains(u.Id)).ToListAsync();
+            // Also check if userIds contains employee IDs (since EmployeeList passes employee.id which might be employee.Id)
+            var employees = await _context.Employees.Where(e => userIds.Contains(e.Id) || (e.UserId != null && userIds.Contains(e.UserId))).ToListAsync();
+
+            foreach (var u in users)
+            {
+                u.ProfileId = profileId;
+            }
+            foreach (var emp in employees)
+            {
+                emp.ProfileId = profileId;
+                if (emp.UserId != null)
+                {
+                    var linkedUser = users.FirstOrDefault(u => u.Id == emp.UserId);
+                    if (linkedUser != null) linkedUser.ProfileId = profileId;
+                }
+            }
+            await _context.SaveChangesAsync();
+            InvalidatePermissionCache();
+        }
+
         public async Task AssignProfileToUserAsync(string userId, int? profileId)
         {
             var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
@@ -530,6 +564,17 @@ namespace Application.Services
                 PermissionSetId = permissionSetId
             });
             await _context.SaveChangesAsync();
+
+            // Invalidate cache for users assigned to this profile
+            var userIds = await _context.Users
+                .Where(u => u.ProfileId == profileId)
+                .Select(u => u.Id)
+                .ToListAsync();
+            foreach (var uid in userIds)
+            {
+                _cache.Remove($"user_permissions_{uid}");
+            }
+
             InvalidatePermissionCache();
         }
 
@@ -541,6 +586,17 @@ namespace Application.Services
             {
                 _context.ProfilePermissionSets.Remove(pps);
                 await _context.SaveChangesAsync();
+
+                // Invalidate cache for users assigned to this profile
+                var userIds = await _context.Users
+                    .Where(u => u.ProfileId == profileId)
+                    .Select(u => u.Id)
+                    .ToListAsync();
+                foreach (var uid in userIds)
+                {
+                    _cache.Remove($"user_permissions_{uid}");
+                }
+
                 InvalidatePermissionCache();
             }
         }

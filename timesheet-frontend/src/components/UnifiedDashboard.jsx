@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import AnalyticsDashboard from "./AnalyticsDashboard";
 import EmployeeList from "./EmployeeList";
 import ProjectList from "./ProjectList";
 import AllocationList from "./AllocationList";
@@ -20,7 +21,7 @@ import staticLogo from "../assets/logo.png";
 const UnifiedDashboard = () => {
   useInactivityTimeout(30);
 
-  const [activeTab, setActiveTab] = useState("timesheets");
+  const [activeTab, setActiveTab] = useState("analytics");
   const [timesheetMode, setTimesheetMode] = useState("weekly"); // 'weekly' or 'daily'
   const navigate = useNavigate();
   const fullName = localStorage.getItem("fullName") || "User";
@@ -80,7 +81,7 @@ const UnifiedDashboard = () => {
     
     // Set default active tab only if not navigating back from 360
     if (!localStorage.getItem("returnTo360Id")) {
-      setActiveTab("timesheets");
+      setActiveTab("analytics");
     }
 
     // Global error event listener for API failures / permission denial
@@ -184,8 +185,11 @@ const UnifiedDashboard = () => {
         {/* Sidebar */}
         <div style={{ width: "220px", background: designSystem.colors.primaryDark, color: "#ecf0f1", padding: "20px" }}>
           <ul style={{ listStyle: "none", padding: 0 }}>
+            <li style={{ margin: "15px 0", cursor: "pointer", fontWeight: activeTab === "analytics" ? "bold" : "normal" }} onClick={() => setActiveTab("analytics")}>
+              📊 Dashboard & Analytics
+            </li>
             <li style={{ margin: "15px 0", cursor: "pointer", fontWeight: activeTab === "timesheets" ? "bold" : "normal" }} onClick={() => setActiveTab("timesheets")}>
-              📊 My Timesheets
+              ⏱️ My Timesheets
             </li>
             { activeTab === "timesheets" && (
               <div style={{ marginLeft: "15px", marginBottom: "10px", borderLeft: "2px solid #3498db", paddingLeft: "10px" }}>
@@ -235,6 +239,7 @@ const UnifiedDashboard = () => {
 
         {/* Main Content */}
         <div style={{ flex: 1, padding: "30px", background: designSystem.colors.background, overflowY: "auto" }}>
+          {activeTab === "analytics" && <AnalyticsDashboard />}
           {activeTab === "timesheets" && timesheetMode === "weekly" && <WeeklyTimesheet employeeId={returnTo360Id || localStorage.getItem("employeeId")} returnTo360Id={returnTo360Id} />}
           {activeTab === "timesheets" && timesheetMode === "daily" && <TimesheetForm employeeId={returnTo360Id || localStorage.getItem("employeeId")} returnTo360Id={returnTo360Id} />}
           {activeTab === "approval" && <TimesheetApproval userRole={userRole} />}

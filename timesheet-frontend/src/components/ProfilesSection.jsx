@@ -5,11 +5,11 @@ import {
   updateProfile, 
   deleteProfile, 
   getUsers, 
-  assignProfileToUser,
   getPermissionSets,
   getProfilePermissionSets,
   assignPermissionSetToProfile,
-  unassignPermissionSetFromProfile
+  unassignPermissionSetFromProfile,
+  assignProfileToUsers
 } from "../Services/Api";
 import { designSystem, globalStyles } from "../styles/designSystem";
 
@@ -27,7 +27,8 @@ export default function ProfilesSection() {
   const [profileDescription, setProfileDescription] = useState("");
 
   // Employee Assignment tab state
-  const [assignUserId, setAssignUserId] = useState("");
+  const [assignSubTab, setAssignSubTab] = useState("unassigned"); // 'unassigned' | 'assigned'
+  const [assignUserIds, setAssignUserIds] = useState([]);
   const [assignProfileId, setAssignProfileId] = useState("");
 
   const [loading, setLoading] = useState(false);
@@ -151,8 +152,8 @@ export default function ProfilesSection() {
 
   const handleAssignProfile = async () => {
     clearMessages();
-    if (!assignUserId) {
-      setError("Please select a user");
+    if (!assignUserIds || assignUserIds.length === 0) {
+      setError("Please select at least one employee/user");
       return;
     }
     if (!assignProfileId) {
@@ -160,9 +161,9 @@ export default function ProfilesSection() {
       return;
     }
     try {
-      await assignProfileToUser(assignUserId, Number(assignProfileId));
-      setSuccess("Profile assigned to user successfully!");
-      setAssignUserId("");
+      await assignProfileToUsers(Number(assignProfileId), assignUserIds);
+      setSuccess("Profile assigned to selected employees successfully!");
+      setAssignUserIds([]);
       setAssignProfileId("");
       loadData();
     } catch (e) {
@@ -218,28 +219,48 @@ export default function ProfilesSection() {
       )}
 
       {activeTab === "assignment" && (
-        <div style={{ ...globalStyles.card, maxWidth: "600px" }}>
-          <h3 style={{ ...designSystem.typography.h3, marginBottom: designSystem.spacing.md }}>Assign Profile to Employee / User</h3>
+        <div style={{ ...globalStyles.card, maxWidth: "750px" }}>
+          <h3 style={{ ...designSystem.typography.h3, marginBottom: designSystem.spacing.md }}>Employee Profile Assignment</h3>
+
+          {/* Sub-tabs for Assignment */}
+          <div style={{ display: "flex", gap: "10px", marginBottom: designSystem.spacing.md }}>
+            <button
+              style={{
+                padding: "8px 16px",
+                background: assignSubTab === "unassigned" ? designSystem.colors.primary : "#f1f2f6",
+                color: assignSubTab === "unassigned" ? "white" : designSystem.colors.text,
+                border: "none",
+                borderRadius: designSystem.radius.sm,
+                cursor: "pointer",
+                fontWeight: "500",
+                fontSize: "13px"
+              }}
+              onClick={() => { setAssignSubTab("unassigned"); setAssignUserIds([]); clearMessages(); }}
+            >
+              Assign New Profile (Unassigned Employees)
+            </button>
+            <button
+              style={{
+                padding: "8px 16px",
+                background: assignSubTab === "assigned" ? designSystem.colors.primary : "#f1f2f6",
+                color: assignSubTab === "assigned" ? "white" : designSystem.colors.text,
+                border: "none",
+                borderRadius: designSystem.radius.sm,
+                cursor: "pointer",
+                fontWeight: "500",
+                fontSize: "13px"
+              }}
+              onClick={() => { setAssignSubTab("assigned"); setAssignUserIds([]); clearMessages(); }}
+            >
+              Change Profile (Already Assigned Employees)
+            </button>
+          </div>
           
           <div style={{ display: "flex", flexDirection: "column", gap: designSystem.spacing.md }}>
             <div>
-              <label style={{ display: "block", marginBottom: "4px", fontWeight: 500, fontSize: "13px" }}>Select User</label>
-              <select
-                value={assignUserId}
-                onChange={e => setAssignUserId(e.target.value)}
-                style={{ ...globalStyles.input }}
-              >
-                <option value="">-- Select User --</option>
-                {users.map(u => (
-                  <option key={u.id} value={u.id}>
-                    {u.fullName || u.userName} ({u.email}) — Current Profile: {profiles.find(p => (p.profileId || p.id) === u.profileId)?.name || "None"}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label style={{ display: "block", marginBottom: "4px", fontWeight: 500, fontSize: "13px" }}>Select Profile</label>
+              <label style={{ display: "block", marginBottom: "4px", fontWeight: 500, fontSize: "13px" }}>
+                {assignSubTab === "unassigned" ? "Select Profile to Assign" : "Select New Profile"}
+              </label>
               <select
                 value={assignProfileId}
                 onChange={e => setAssignProfileId(e.target.value)}
@@ -255,8 +276,90 @@ export default function ProfilesSection() {
             </div>
 
             <div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
+                <label style={{ fontWeight: 500, fontSize: "13px" }}>
+                  {assignSubTab === "unassigned" ? "Unassigned Employees" : "Assigned Employees"} ({assignUserIds.length} selected)
+                </label>
+                <div style={{ display: "flex", gap: "8px" }}>
+                  <button 
+                    type="button" 
+                    style={{ background: "none", border: "none", color: designSystem.colors.primary, cursor: "pointer", fontSize: "12px", padding: 0 }}
+                    onClick={() => {
+                      const filteredUsers = users.filter(u => assignSubTab === "unassigned" ? !u.profileId : !!u.profileId);
+                      setAssignUserIds(filteredUsers.map(u => u.id));
+                    }}
+                  >
+                    Select All
+                  </button>
+                  <span style={{ color: designSystem.colors.divider }}>|</span>
+                  <button 
+                    type="button" 
+                    style={{ background: "none", border: "none", color: designSystem.colors.textSecondary, cursor: "pointer", fontSize: "12px", padding: 0 }}
+                    onClick={() => setAssignUserIds([])}
+                  >
+                    Deselect All
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ 
+                maxHeight: "220px", 
+                overflowY: "auto", 
+                border: `1px solid ${designSystem.colors.divider}`, 
+                borderRadius: designSystem.radius.sm, 
+                padding: designSystem.spacing.sm,
+                background: designSystem.colors.background
+              }}>
+                {users
+                  .filter(u => assignSubTab === "unassigned" ? !u.profileId : !!u.profileId)
+                  .map(u => {
+                    const currentProf = profiles.find(p => String(p.profileId || p.id) === String(u.profileId))?.name || "None";
+                    const isChecked = assignUserIds.includes(u.id);
+                    return (
+                      <label
+                        key={u.id}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: designSystem.spacing.sm,
+                          padding: "6px 8px",
+                          cursor: "pointer",
+                          borderRadius: designSystem.radius.sm,
+                          background: isChecked ? designSystem.colors.surfaceHover : "transparent",
+                          marginBottom: "2px"
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setAssignUserIds([...assignUserIds, u.id]);
+                            } else {
+                              setAssignUserIds(assignUserIds.filter(id => id !== u.id));
+                            }
+                          }}
+                        />
+                        <div style={{ fontSize: "13px" }}>
+                          <strong>{u.fullName || u.name || u.userName}</strong> ({u.email})
+                          <span style={{ marginLeft: "8px", color: designSystem.colors.textSecondary, fontSize: "12px" }}>
+                            [Current Profile: {currentProf}]
+                          </span>
+                        </div>
+                      </label>
+                    );
+                  })}
+                {users.filter(u => assignSubTab === "unassigned" ? !u.profileId : !!u.profileId).length === 0 && (
+                  <div style={{ padding: "15px", textAlign: "center", color: "#888", fontSize: "13px" }}>
+                    {assignSubTab === "unassigned" ? "No unassigned employees found." : "No assigned employees found."}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div>
               <button style={globalStyles.button.primary} onClick={handleAssignProfile}>
-                Assign Profile
+                {assignSubTab === "unassigned" ? "Assign Profile to Selected Employees" : "Update Profile for Selected Employees"}
               </button>
             </div>
           </div>

@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from "react";
-import { getEmployees, addEmployee, updateEmployee, assignEmployeeRole, resetEmployeePassword, forgotPassword, getRoles, uploadBulkEmployees } from "../Services/Api";
+import { getEmployees, addEmployee, updateEmployee, assignEmployeeRole, resetEmployeePassword, forgotPassword, getRoles, uploadBulkEmployees, getProfiles } from "../Services/Api";
 import { jwtDecode } from "jwt-decode";
 import { designSystem, globalStyles } from "../styles/designSystem";
 import Modal from "./Modal";
@@ -10,6 +10,7 @@ import * as XLSX from "xlsx";
 
 export default function EmployeeList() {
   const [employees, setEmployees] = useState([]);
+  const [profiles, setProfiles] = useState([]);
   const [roles, setRoles] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedEmployee, setSelectedEmployee] = useState(null);
@@ -50,7 +51,17 @@ export default function EmployeeList() {
     checkAdminRole();
     loadEmployees();
     loadRoles();
+    loadProfiles();
   }, []);
+
+  const loadProfiles = async () => {
+    try {
+      const res = await getProfiles();
+      setProfiles(res.data || []);
+    } catch (e) {
+      console.error("Failed to load profiles", e);
+    }
+  };
 
   const checkAdminRole = () => {
     const token = localStorage.getItem("token");
@@ -460,17 +471,25 @@ export default function EmployeeList() {
               <th style={globalStyles.tableheadercell}>Emp Code</th>
               <th style={globalStyles.tableheadercell}>Name</th>
               <th style={globalStyles.tableheadercell}>Email</th>
+              <th style={globalStyles.tableheadercell}>Profile</th>
               <th style={globalStyles.tableheadercell}>Roles</th>
               <th style={globalStyles.tableheadercell}>Status</th>
               <th style={globalStyles.tableheadercell}>Action</th>
             </tr>
           </thead>
           <tbody>
-            {currentEmployees.map((emp) => (
+            {currentEmployees.map((emp) => {
+              const prof = profiles.find(p => String(p.profileId || p.id) === String(emp.profileId));
+              return (
               <tr key={emp.id} style={{ ...globalStyles.tableRowEven }}>
                 <td style={{ ...globalStyles.tableCell }}>{emp.empCode || "—"}</td>
                 <td style={{ ...globalStyles.tableCell }}>{emp.name}</td>
                 <td style={{ ...globalStyles.tableCell }}>{emp.email}</td>
+                <td style={{ ...globalStyles.tableCell }}>
+                  <span style={{ background: prof ? "#e1f5fe" : "#f1f2f6", color: prof ? "#0288d1" : "#718096", padding: "3px 8px", borderRadius: "12px", fontSize: "12px", fontWeight: "500" }}>
+                    {prof?.name || emp.profileName || "Not Assigned"}
+                  </span>
+                </td>
                 <td style={{ ...globalStyles.tableCell }}>{formatRoles(emp.roles)}</td>
                 <td style={{ ...globalStyles.tableCell }}>{emp.status}</td>
                 <td style={{ ...globalStyles.tableCell }}>
@@ -485,7 +504,8 @@ export default function EmployeeList() {
                   )}
                 </td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </div>

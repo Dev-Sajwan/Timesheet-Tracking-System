@@ -147,6 +147,7 @@ export const deleteProfile = (id) => api.delete(`/profile/profiles/${id}`);
 export const assignProfileToUser = (userId, profileId) => api.put(`/profile/users/${userId}/profile`, { ProfileId: profileId });
 export const getProfilePermissionSets = (profileId) => api.get(`/profile/profiles/${profileId}/permission-sets`);
 export const assignPermissionSetToProfile = (profileId, setId) => api.post(`/profile/profiles/${profileId}/permission-sets/${setId}`);
+export const assignProfileToUsers = (profileId, userIds) => api.post(`/profile/profiles/${profileId}/assign-users`, { UserIds: userIds });
 export const unassignPermissionSetFromProfile = (profileId, setId) => api.delete(`/profile/profiles/${profileId}/permission-sets/${setId}`);
 
 // Permissions - Controller route: api/permissions

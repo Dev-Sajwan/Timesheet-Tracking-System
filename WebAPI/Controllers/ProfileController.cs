@@ -90,16 +90,30 @@ namespace WebAPI.Controllers
             return Ok(users);
         }
 
-        public class AssignProfileDto
+        public class AssignProfileUsersDto
         {
-            public int? ProfileId { get; set; }
+            public List<string> UserIds { get; set; } = new();
         }
 
-        [HttpPut("users/{userId}/profile")]
-        public async Task<IActionResult> AssignProfileToUser(string userId, [FromBody] AssignProfileDto dto)
+        [HttpPost("profiles/{id}/assign-users")]
+        public async Task<IActionResult> AssignProfileToUsers(int id, [FromBody] AssignProfileUsersDto dto)
         {
-            await _permissionService.AssignProfileToUserAsync(userId, dto.ProfileId);
-            return Ok("Profile updated successfully");
+            if (dto.UserIds == null || dto.UserIds.Count == 0)
+                return BadRequest(new { Message = "No users selected." });
+
+            await _permissionService.AssignProfileToUsersAsync(id, dto.UserIds);
+            return Ok(new { Message = "Profile assigned to users successfully" });
+        }
+
+        // Also support route without /profiles for flexibility
+        [HttpPost("{id}/assign-users")]
+        public async Task<IActionResult> AssignProfileToUsersDirect(int id, [FromBody] AssignProfileUsersDto dto)
+        {
+            if (dto.UserIds == null || dto.UserIds.Count == 0)
+                return BadRequest(new { Message = "No users selected." });
+
+            await _permissionService.AssignProfileToUsersAsync(id, dto.UserIds);
+            return Ok(new { Message = "Profile assigned to users successfully" });
         }
 
         [HttpGet("users/{userId}/profile")]
